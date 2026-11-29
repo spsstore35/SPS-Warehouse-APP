@@ -130,6 +130,8 @@ import { supabase } from './services/supabaseClient';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { AuthScreens } from './components/AuthScreens';
+import { ForcePasswordScreen } from './components/ForcePasswordScreen';
+import { supabase as forcePwSupabase } from './services/supabaseClient';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { AdjustmentModal } from './components/AdjustmentModal';
@@ -1042,6 +1044,25 @@ export default function App() {
   useEffect(() => {
     clearLegacyLocalEntityCaches();
   }, []);
+
+  // Temporary-password gate: fail-open (any error means no gate) so nobody can be locked out.
+  const [mustChangePw, setMustChangePw] = useState(false);
+  useEffect(() => {
+    if (!currentUser) {
+      setMustChangePw(false);
+      return;
+    }
+    let alive = true;
+    forcePwSupabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (alive) setMustChangePw(data?.user?.user_metadata?.must_change_password === true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [currentUser?.id]);
 
   // Auth Handlers
   const handleLogin = (user: User) => {
@@ -4774,6 +4795,11 @@ export default function App() {
   // Not logged in -> Show Dual Authentication Screens
   if (!currentUser) {
     return <AuthScreens onLogin={handleLogin} />;
+  }
+  if (mustChangePw) {
+    return (
+      <ForcePasswordScreen name={currentUser.name} onDone={() => setMustChangePw(false)} onLogout={handleLogout} />
+    );
   }
 
   const isAdmin = isUserAdmin(currentUser);
