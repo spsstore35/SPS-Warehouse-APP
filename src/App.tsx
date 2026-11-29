@@ -102,6 +102,7 @@ import {
   deleteCalendarEventFromDb,
   updateUserTeamAssignmentsInDb,
   updateUserContactInDb,
+  applyProductMediaToDb,
   fetchFare2LeadersFromDb,
   upsertFare2LeaderInDb,
   fetchSourcingDataFromDb,
@@ -1412,7 +1413,10 @@ export default function App() {
 
     // Save product to Supabase FIRST so foreign key constraint is satisfied and no unsaved data remains in state
     try {
-      await upsertProductToDb(finalProd);
+      const canInsertProducts =
+        isFullAccessAdmin(currentUser, users) || (isAdmin && getUserAssignedTeams(currentUser).includes('inventory'));
+      if (isEdit && !canInsertProducts) await applyProductMediaToDb(finalProd);
+      else await upsertProductToDb(finalProd);
     } catch (err: any) {
       console.warn('Supabase upsert product error:', err?.message);
       setProducts(products);

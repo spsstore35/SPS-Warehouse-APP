@@ -447,6 +447,21 @@ async function uploadInlineProductImages(images: string[], productId: string): P
   );
 }
 
+/** Photo / color / description change without insert rights (Marketing admin): applied by a checked database function. Stock is never touched. */
+export async function applyProductMediaToDb(product: Product): Promise<void> {
+  const rawImages = product.images && product.images.length > 0 ? product.images : product.image ? [product.image] : [];
+  const imagesToStore = await uploadInlineProductImages(rawImages, product.id);
+  const storedImageUrl = imagesToStore.length > 1 ? JSON.stringify(imagesToStore) : imagesToStore[0] || '';
+  const { error } = await supabase.rpc('apply_product_media', {
+    p_product: product.id,
+    p_image_url: storedImageUrl,
+    p_description: product.description || '',
+    p_fabric: product.fabricDetails || '',
+    p_variants: (product.variants || []).map((v) => ({ id: v.id, size: v.size, colorName: v.colorName, colorHex: v.colorHex, sku: v.sku })),
+  });
+  if (error) throw error;
+}
+
 export async function upsertProductToDb(product: Product): Promise<void> {
   // 1. Upsert product (photos are uploaded to storage first; only links are saved)
   const rawImages = product.images && product.images.length > 0
