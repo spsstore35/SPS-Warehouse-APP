@@ -3,12 +3,14 @@ import { supabase } from '../services/supabaseClient';
 
 interface Props {
   name: string;
-  onDone: () => void;
+  /** True when the account already has a phone number saved (then the phone step is skipped). */
+  hasPhone?: boolean;
+  onDone: (needsPhone: boolean) => void;
   onLogout: () => void;
 }
 
 /** Shown after a login with an admin-issued temporary password, until the user sets their own. */
-export const ForcePasswordScreen: React.FC<Props> = ({ name, onDone, onLogout }) => {
+export const ForcePasswordScreen: React.FC<Props> = ({ name, hasPhone, onDone, onLogout }) => {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -21,13 +23,13 @@ export const ForcePasswordScreen: React.FC<Props> = ({ name, onDone, onLogout })
     if (pw.length > 128) return setErr('Password is too long.');
     if (pw !== pw2) return setErr('The two passwords do not match.');
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password: pw, data: { must_change_password: false } });
+    const { error } = await supabase.auth.updateUser({ password: pw, data: { must_change_password: false, must_add_phone: !hasPhone } });
     setBusy(false);
     if (error) {
       setErr(/different/i.test(error.message) ? 'Choose a password different from the temporary one.' : error.message);
       return;
     }
-    onDone();
+    onDone(!hasPhone);
   };
 
   return (

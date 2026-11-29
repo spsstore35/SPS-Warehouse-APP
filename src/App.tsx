@@ -131,6 +131,7 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { AuthScreens } from './components/AuthScreens';
 import { ForcePasswordScreen } from './components/ForcePasswordScreen';
+import { PhoneAfterPasswordScreen } from './components/PhoneAfterPasswordScreen';
 import { supabase as forcePwSupabase } from './services/supabaseClient';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
@@ -1047,16 +1048,20 @@ export default function App() {
 
   // Temporary-password gate: fail-open (any error means no gate) so nobody can be locked out.
   const [mustChangePw, setMustChangePw] = useState(false);
+  const [mustAddPhone, setMustAddPhone] = useState(false);
   useEffect(() => {
     if (!currentUser) {
       setMustChangePw(false);
+      setMustAddPhone(false);
       return;
     }
     let alive = true;
     forcePwSupabase.auth
       .getUser()
       .then(({ data }) => {
-        if (alive) setMustChangePw(data?.user?.user_metadata?.must_change_password === true);
+        if (!alive) return;
+        setMustChangePw(data?.user?.user_metadata?.must_change_password === true);
+        setMustAddPhone(data?.user?.user_metadata?.must_add_phone === true);
       })
       .catch(() => {});
     return () => {
@@ -4798,7 +4803,29 @@ export default function App() {
   }
   if (mustChangePw) {
     return (
-      <ForcePasswordScreen name={currentUser.name} onDone={() => setMustChangePw(false)} onLogout={handleLogout} />
+      <ForcePasswordScreen
+        name={currentUser.name}
+        hasPhone={Boolean(currentUser.phone)}
+        onDone={(needsPhone) => {
+          setMustChangePw(false);
+          setMustAddPhone(needsPhone);
+        }}
+        onLogout={handleLogout}
+      />
+    );
+  }
+  if (mustAddPhone && !currentUser.phone) {
+    return (
+      <PhoneAfterPasswordScreen
+        userId={currentUser.id}
+        name={currentUser.name}
+        username={currentUser.username}
+        onSaved={(phone) => {
+          setCurrentUser({ ...currentUser, phone });
+          setMustAddPhone(false);
+        }}
+        onLogout={handleLogout}
+      />
     );
   }
 
