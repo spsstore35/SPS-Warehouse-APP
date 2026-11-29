@@ -120,6 +120,7 @@ import {
   deleteScoutSeasonFromDb,
   fetchTeamRequestsFromDb,
   upsertTeamRequestToDb,
+  decideTeamRequestInDb,
   CATEGORY_MAP,
   DbConnectionStatus,
   shareBookingTaskInDb,
@@ -4567,7 +4568,9 @@ export default function App() {
       adminNote: adminNote?.trim() || undefined,
     };
     setTeamChangeRequests((prev) => prev.map((r) => (r.id === req.id ? updatedReq : r)));
-    upsertTeamRequestToDb(updatedReq).catch(() => {});
+    decideTeamRequestInDb(updatedReq).then((res) => {
+      if (!res.ok) showToast(`Could not save the decision: ${res.error}`);
+    });
     showToast(`Approved request "${req.title}".`);
   };
 
@@ -4591,7 +4594,9 @@ export default function App() {
       adminNote: adminNote?.trim() || undefined,
     };
     setTeamChangeRequests((prev) => prev.map((r) => (r.id === req.id ? updatedReq : r)));
-    upsertTeamRequestToDb(updatedReq).catch(() => {});
+    decideTeamRequestInDb(updatedReq).then((res) => {
+      if (!res.ok) showToast(`Could not save the decision: ${res.error}`);
+    });
     showToast(`Rejected request "${req.title}".`);
   };
 

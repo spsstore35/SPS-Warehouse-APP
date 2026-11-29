@@ -2635,6 +2635,26 @@ export async function fetchTeamRequestsFromDb(): Promise<TeamChangeRequest[]> {
   }
 }
 
+// Decision (approve/reject) of an existing request: only the decision columns change. A plain update is
+// allowed for the team admin / full admin; an upsert is not (it needs the "insert" right, which belongs to the requester).
+export async function decideTeamRequestInDb(
+  req: TeamChangeRequest
+): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await supabase
+    .from('team_change_requests')
+    .update({
+      status: req.status,
+      reviewed_by_name: req.reviewedByName || null,
+      reviewed_at: req.reviewedAt || null,
+      admin_note: req.adminNote || null,
+    })
+    .eq('id', req.id)
+    .select('id');
+  if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) return { ok: false, error: 'not saved (no permission or request not found)' };
+  return { ok: true };
+}
+
 export async function upsertTeamRequestToDb(
   req: TeamChangeRequest
 ): Promise<{ ok: boolean; error?: string }> {
