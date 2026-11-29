@@ -292,27 +292,12 @@ export function canFullEditProducts(user?: User | null, allUsers?: User[]): bool
 }
 
 /**
- * Photos: full admin, Inventory admin and Marketing admin change a product photo directly.
- * They are also the people who approve photo requests (either team's admin can approve either team's requests).
+ * Who sees the add/edit photo buttons: the same people the database lets change a product image:
+ * full admin, Inventory admin, and Marketing (admin and staff). Every other admin does not.
  */
-export function canDirectEditProductMedia(user?: User | null, allUsers?: User[]): boolean {
-  if (!user || isUserLeader(user)) return false;
-  if (isFullAccessAdmin(user, allUsers)) return true;
-  if (!isUserAdmin(user)) return false;
-  const teams = getUserAssignedTeams(user);
-  return teams.includes('inventory') || teams.includes('marketing');
-}
-
-/** Inventory staff and Marketing staff cannot change a photo themselves; they send a request. */
-export function canRequestProductMedia(user?: User | null, allUsers?: User[]): boolean {
-  if (!user || isUserLeader(user) || canDirectEditProductMedia(user, allUsers)) return false;
-  const teams = getUserAssignedTeams(user);
-  return teams.includes('inventory') || teams.includes('marketing');
-}
-
-/** Who sees the photo edit button (directly or as a request). Every other role does not. */
 export function canEditProductMediaAndColors(user?: User | null, allUsers?: User[]): boolean {
-  return canDirectEditProductMedia(user, allUsers) || canRequestProductMedia(user, allUsers);
+  if (!user || isUserLeader(user)) return false;
+  return canFullEditProducts(user, allUsers) || isUserMarketingMember(user);
 }
 
 export function getCalendarItemTeams(
