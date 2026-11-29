@@ -5,6 +5,7 @@ import { User } from '../types/inventory';
 import { normalizeUsername } from '../utils/security';
 import { supabase } from '../services/supabaseClient';
 import { PhoneField } from './PhoneField';
+import { ChangePasswordSection } from './ChangePasswordSection';
 import { splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 
 interface Props {
@@ -100,7 +101,7 @@ export const MyContactModal: React.FC<Props> = ({ isOpen, currentUser, onClose, 
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 space-y-4">
+      <div className="w-full max-w-sm max-h-[92vh] overflow-y-auto bg-white rounded-2xl shadow-xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
             <UserCog className="w-4 h-4 text-amber-600" /> My profile
@@ -163,6 +164,7 @@ export const MyContactModal: React.FC<Props> = ({ isOpen, currentUser, onClose, 
             </button>
           </form>
         )}
+        {!done && <ChangePasswordSection />}
       </div>
     </div>,
     document.body

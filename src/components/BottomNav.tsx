@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User } from '../types/inventory';
-import { Package, CheckSquare, Clock, PlusCircle, History, LogOut, X, Users, CalendarCheck, Bell, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2, UserCog } from 'lucide-react';
+import { Package, CheckSquare, Clock, PlusCircle, History, LogOut, X, Users, CalendarCheck, Bell, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, Link2, UserCog } from 'lucide-react';
 import {
   isUserAdmin,
   isUserLeader,
@@ -10,7 +10,6 @@ import {
   isFullAccessAdmin,
 } from '../utils/security';
 import { STORE_TEAMS } from './CalendarView';
-import { ChangePasswordModal } from './ChangePasswordModal';
 import { MyContactModal } from './MyContactModal';
 import {
   getNotificationPermissionState,
@@ -60,7 +59,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const userTeams = getUserAssignedTeams(currentUser);
   const fullAccessAdmin = isFullAccessAdmin(currentUser, users);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
-  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showMyProfile, setShowMyProfile] = useState(false);
   const [showCreateChoiceSheet, setShowCreateChoiceSheet] = useState(false);
 
@@ -597,21 +595,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               </button>
             </div>
 
-            {/* Change Password */}
-            <div className="pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAccountSheet(false);
-                  setShowChangePassword(true);
-                }}
-                className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
-              >
-                <KeyRound className="w-4 h-4 text-amber-600" />
-                <span>Change Password</span>
-              </button>
-            </div>
-
             {/* Red Logout Button */}
             <div className="pt-2 border-t border-slate-100">
               <button
@@ -761,11 +744,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       {showMyProfile && (
         <MyContactModal isOpen currentUser={currentUser} onClose={() => setShowMyProfile(false)} onSaved={(patch) => onProfileUpdated?.(patch)} />
       )}
-      <ChangePasswordModal
-        isOpen={showChangePassword}
-        currentUser={currentUser}
-        onClose={() => setShowChangePassword(false)}
-      />
     </nav>
   );
 };
