@@ -4,6 +4,8 @@ import { SUPABASE_CONFIG, SUPABASE_PUBLISHABLE_KEY } from '../services/supabaseC
 
 const ENDPOINT = `${SUPABASE_CONFIG.url}/functions/v1/public-order`;
 const WHATSAPP = '+201215556301';
+const INSTAPAY_NUMBER = '01222454559';
+const INSTAPAY_NAME = 'Evon Michel';
 const fmt = (str: string, v: Record<string, string | number>) => str.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
 
 interface Variant { id: string; size: string; color: string; hex: string }
@@ -38,6 +40,7 @@ const T: Record<Lang, Record<string, string>> = {
     addedTag: 'added', payNow: 'Pay {p}% now', photos: 'photos', sizeChart: 'Size chart', chooseSize: 'Choose size / colour', chooseFirst: 'Choose a size first',
     add: '+ Add to my order', less: 'Less', more: 'More', empty: 'Nothing added yet. Add an item above.', each: 'each',
     total: 'Total', toPay: 'To pay now', howPay: 'How will you pay?', cash: 'Cash', instapay: 'Instapay',
+    instaNum: 'Instapay number', instaName: 'Account name', instaCopy: 'Copy', instaCopied: 'Copied',
     instaTitle: 'Pay by Instapay', instaText: 'After you send the order, pay {a} by Instapay, then send the transfer screenshot on WhatsApp to {w} with your name and order number.',
     cashText: 'You will pay cash. After you send the order, message us on WhatsApp {w} to arrange it.',
     send: 'Send my order', sending: 'Sending…', note: 'Your order counts only after we confirm your payment.',
@@ -59,6 +62,7 @@ const T: Record<Lang, Record<string, string>> = {
     addedTag: 'تمت الإضافة', payNow: 'ادفع {p}% دلوقتي', photos: 'صور', sizeChart: 'جدول المقاسات', chooseSize: 'اختار المقاس / اللون', chooseFirst: 'اختار المقاس الأول',
     add: '+ أضف لطلبي', less: 'أقل', more: 'أكتر', empty: 'لسه مضفتش حاجة. أضف منتج من فوق.', each: 'للقطعة',
     total: 'الإجمالي', toPay: 'المطلوب دفعه دلوقتي', howPay: 'هتدفع إزاي؟', cash: 'كاش', instapay: 'إنستاباي',
+    instaNum: 'رقم إنستاباي', instaName: 'اسم الحساب', instaCopy: 'نسخ', instaCopied: 'تم النسخ',
     instaTitle: 'الدفع بإنستاباي', instaText: 'بعد ما تبعت الطلب، ادفع {a} بإنستاباي، وبعدين ابعت صورة التحويل على واتساب على {w} مع اسمك ورقم الطلب.',
     cashText: 'هتدفع كاش. بعد ما تبعت الطلب، كلمنا على واتساب {w} عشان نرتب معاك.',
     send: 'ابعت الطلب', sending: 'جاري الإرسال…', note: 'طلبك بيتحسب بس بعد ما نتأكد من الدفع.',
@@ -250,6 +254,10 @@ export const PublicOrderPage: React.FC = () => {
             {done.pay === 'instapay' ? (
               <>
                 <div className="font-black text-base">{t('next')}</div>
+                <div className="rounded-xl bg-white/70 border p-2 text-sm space-y-1" style={{ borderColor: GOLD }}>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b><button type="button" className="text-xs font-bold px-2 py-1 rounded-lg border" onClick={() => navigator.clipboard?.writeText(INSTAPAY_NUMBER)}>{t('instaCopy')}</button></span></div>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaName')}</span><b dir="ltr">{INSTAPAY_NAME}</b></div>
+                      </div>
                 <ol className="list-decimal ms-5 space-y-1">
                   <li>{t('i1', { a: money(done.required) })}</li>
                   <li>{t('i2')}</li>
@@ -411,6 +419,10 @@ export const PublicOrderPage: React.FC = () => {
                     <div className="mt-2 rounded-2xl border p-3 text-sm space-y-1" style={{ background: '#FFF6D6', borderColor: GOLD }}>
                       <div className="font-bold">{t('instaTitle')}</div>
                       <div>{withWa(t('instaText', { a: money(required), w: '\u0000' }))}</div>
+                      <div className="rounded-xl bg-white/70 border p-2 text-sm space-y-1" style={{ borderColor: GOLD }}>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b><button type="button" className="text-xs font-bold px-2 py-1 rounded-lg border" onClick={() => navigator.clipboard?.writeText(INSTAPAY_NUMBER)}>{t('instaCopy')}</button></span></div>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaName')}</span><b dir="ltr">{INSTAPAY_NAME}</b></div>
+                      </div>
                     </div>
                   )}
                   {pay === 'cash' && (

@@ -188,7 +188,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
           <div className="text-xs text-slate-500">View only. Changes go through a request (below).</div>
         )}
         <p className="text-xs text-slate-500">
-          Customers pay by Instapay and send the screenshot to +201215556301. Their order stays &quot;Awaiting payment&quot; and nothing is deducted
+          Customers pay by Instapay to 01222454559 (Evon Michel) and send the screenshot on WhatsApp to +201215556301. Their order stays &quot;Awaiting payment&quot; and nothing is deducted
           until an admin confirms payment.
         </p>
       </div>
