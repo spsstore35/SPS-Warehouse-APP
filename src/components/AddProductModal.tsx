@@ -41,6 +41,8 @@ interface AddProductModalProps {
   categories: Category[];
   availableFolders?: string[];
   editScope?: 'full' | 'marketing';
+  /** Staff: the save is sent as a request for an admin to approve. */
+  requestMode?: boolean;
   onClose: () => void;
   onSaveProduct: (product: Product) => void;
   productToEdit?: Product;
@@ -80,6 +82,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     'Sharat hewayat / Morshedat',
   ],
   editScope,
+  requestMode,
   onClose,
   onSaveProduct,
   productToEdit,
@@ -675,7 +678,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-slate-500">
-                  {isMarketingEditOnly
+                  {isMarketingEditOnly && requestMode
+                    ? 'Choose the new photos, colors or description. An Inventory admin, Marketing admin or full admin must approve before it changes (stock & pricing stay locked).'
+                    : isMarketingEditOnly
                     ? 'Add/remove product photos, manage available colorways, and edit catalog descriptions (stock & pricing stay locked).'
                     : isAdmin
                     ? 'Configure item details, description, and live inventory stock'
@@ -1811,7 +1816,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-sm transition-all min-h-[44px]"
             >
               {isEditing
-                ? 'Save Changes'
+                ? requestMode
+                  ? 'Send Request for Approval'
+                  : 'Save Changes'
                 : isAdmin
                 ? 'Add New Item to Catalog'
                 : 'Submit Item for Admin Approval'}
