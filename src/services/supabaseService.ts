@@ -902,6 +902,7 @@ export async function fetchUsersFromDb(): Promise<User[]> {
       requestedRole: normalizedReqRole,
       employeeId: u.employee_id || undefined,
       avatarColor: u.avatar_color || undefined,
+      avatarUrl: u.avatar_url || undefined,
       assignedTeams: (teamsByUser[u.id]
         ? Array.from(new Set(teamsByUser[u.id].map((t) => t.team_id)))
         : parseStringArray(u.assigned_teams)) as StoreTeamId[] | undefined,

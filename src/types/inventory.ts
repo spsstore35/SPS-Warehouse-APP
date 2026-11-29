@@ -12,6 +12,7 @@ export interface User {
   requestedRole?: Role;
   employeeId?: string;
   avatarColor?: string;
+  avatarUrl?: string;
   assignedTeams?: StoreTeamId[];
   /** Teams where this person is team_admin (from user_teams). Staff teams are the rest of assignedTeams. */
   adminTeams?: StoreTeamId[];
