@@ -243,6 +243,7 @@ export function getAllowedViewsForUser(user?: User | null, allUsers?: User[]): S
         allowed.add('calendar');
         allowed.add('board');
         allowed.add('marketing');
+        if (isAdmin) allowed.add('audit-log'); // Marketing admin sees only the "Product photo requests" part of Stock Audit (the log itself stays inventory admin + full admin in the database)
         break;
       case 'budgeting':
         allowed.add('sourcing'); // view only (see isSourcingViewOnly); database already allows reading only

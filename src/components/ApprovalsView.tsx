@@ -1262,10 +1262,10 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                     {/* User details */}
                     <div className="flex items-center gap-3">
                       <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm"
+                        className="w-10 h-10 overflow-hidden rounded-xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm"
                         style={{ backgroundColor: user.avatarColor || (isCurrentUser ? '#d97706' : '#0284c7') }}
                       >
-                        {user.name.charAt(0).toUpperCase()}
+                        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" /> : (user.name.charAt(0).toUpperCase())}
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
