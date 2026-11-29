@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User } from '../types/inventory';
-import { LogOut, Bell, Users, CheckSquare, Package, PlusCircle, History, CalendarCheck, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2 } from 'lucide-react';
+import { LogOut, Bell, Users, CheckSquare, Package, PlusCircle, History, CalendarCheck, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2, UserCog } from 'lucide-react';
 import {
   isUserAdmin,
   isUserLeader,
@@ -10,6 +10,7 @@ import {
 } from '../utils/security';
 import { STORE_TEAMS } from './CalendarView';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { MyContactModal } from './MyContactModal';
 import {
   getNotificationPermissionState,
   requestNotificationPermission,
@@ -31,10 +32,12 @@ interface HeaderProps {
   pendingShortageCount?: number;
   approvalsTab?: 'stock' | 'staff';
   users?: User[];
+  onProfileUpdated?: (patch: { email?: string; phone?: string }) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentUser,
+  onProfileUpdated,
   activeView,
   onNavigate,
   onLogout,
@@ -56,6 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
   const teamScopeKey = userTeams.join(',');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isMyContactOpen, setIsMyContactOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const [canSlideLeft, setCanSlideLeft] = useState(false);
@@ -755,6 +759,21 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </div>
 
+                  {/* My email & phone */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileOpen(false);
+                        setIsMyContactOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <UserCog className="w-3.5 h-3.5 text-amber-600" />
+                      <span>My email &amp; phone</span>
+                    </button>
+                  </div>
+
                   {/* Change Password */}
                   <div className="pt-2 border-t border-slate-100">
                     <button
@@ -790,6 +809,14 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+      {isMyContactOpen && (
+        <MyContactModal
+          isOpen
+          currentUser={currentUser}
+          onClose={() => setIsMyContactOpen(false)}
+          onSaved={(patch) => onProfileUpdated?.(patch)}
+        />
+      )}
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         currentUser={currentUser}

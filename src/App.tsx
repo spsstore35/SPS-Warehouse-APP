@@ -4919,6 +4919,7 @@ export default function App() {
         pendingPublicBookingReqCount={pendingPublicBookingReqCount}
         pendingClientBookingReqCount={pendingClientBookingReqCount}
         approvalsTab={approvalsTab}
+        onProfileUpdated={(patch) => setCurrentUser((u) => (u ? { ...u, ...patch } : u))}
       />
 
       {/* Main View Area */}
