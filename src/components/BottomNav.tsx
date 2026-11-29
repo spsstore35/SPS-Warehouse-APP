@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ZoomableAvatar } from './ZoomableAvatar';
 import { User } from '../types/inventory';
 import { Package, CheckSquare, Clock, PlusCircle, History, LogOut, X, Users, CalendarCheck, Bell, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, Link2, UserCog } from 'lucide-react';
 import {
@@ -237,12 +238,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div
+                <ZoomableAvatar
+                  url={currentUser.avatarUrl}
+                  name={currentUser.name || 'Me'}
                   className="w-11 h-11 overflow-hidden rounded-xl flex items-center justify-center text-lg font-black text-white shrink-0 shadow-sm"
                   style={{ backgroundColor: currentUser.avatarColor || (isAdmin ? '#d97706' : isLeader ? '#059669' : '#0284c7') }}
-                >
-                  {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U')}
-                </div>
+                  fallback={currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                />
                 <div className="min-w-0">
                   <h3 className="text-base font-black text-slate-900 truncate">
                     {currentUser.name}

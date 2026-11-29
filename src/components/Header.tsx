@@ -10,6 +10,7 @@ import {
 } from '../utils/security';
 import { STORE_TEAMS } from './CalendarView';
 import { MyContactModal } from './MyContactModal';
+import { ZoomableAvatar } from './ZoomableAvatar';
 import {
   getNotificationPermissionState,
   requestNotificationPermission,
@@ -422,12 +423,13 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-2xl py-3 px-4 z-50 animate-in fade-in zoom-in-95 duration-150">
                   {/* User Profile Header */}
                   <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-                    <div
+                    <ZoomableAvatar
+                      url={currentUser.avatarUrl}
+                      name={currentUser.name || 'Me'}
                       className="w-10 h-10 overflow-hidden rounded-xl flex items-center justify-center text-base font-black text-white shrink-0 shadow-sm"
                       style={{ backgroundColor: currentUser.avatarColor || (isAdmin ? '#d97706' : isLeader ? '#059669' : '#0284c7') }}
-                    >
-                      {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U')}
-                    </div>
+                      fallback={currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-black text-slate-900 truncate">
                         {currentUser.name}

@@ -1536,18 +1536,15 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
 
                               {/* Assignee Avatar */}
                               {assigneeLabel && (
-                                <span
-                                  title={assigneeLabel}
-                                  className="w-7 h-7 rounded-full overflow-hidden text-white text-[10px] font-black flex items-center justify-center border border-white shadow-2xs"
+                                <ZoomableAvatar
+                                  url={matchedUser?.avatarUrl}
+                                  name={assigneeLabel}
+                                  className="w-7 h-7 rounded-full text-white text-[10px] font-black flex items-center justify-center border border-white shadow-2xs"
                                   style={{
-                                    backgroundColor: getAvatarColor(
-                                      assigneeLabel,
-                                      matchedUser?.avatarColor
-                                    ),
+                                    backgroundColor: getAvatarColor(assigneeLabel, matchedUser?.avatarColor),
                                   }}
-                                >
-                                  {matchedUser?.avatarUrl ? <img src={matchedUser?.avatarUrl} alt="" className="w-full h-full object-cover" /> : getInitials(assigneeLabel)}
-                                </span>
+                                  fallback={getInitials(assigneeLabel)}
+                                />
                               )}
                             </div>
                           </div>
