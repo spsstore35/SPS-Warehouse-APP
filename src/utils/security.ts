@@ -178,6 +178,13 @@ export function getEffectiveUserRole(user?: User | null, allUsers?: User[]): Rol
   return 'worker';
 }
 
+/** True when the user is the ADMIN of this team (not just a member). Same rule the database uses (team_admin role in that team). */
+function isAdminOfTeam(user: User, team: StoreTeamId): boolean {
+  if (!isUserAdmin(user)) return false;
+  if (Array.isArray(user.adminTeams)) return user.adminTeams.includes(team);
+  return getUserAssignedTeams(user).includes(team);
+}
+
 const ALL_ADMIN_VIEWS = [
   'inventory',
   'bookings',
@@ -233,7 +240,7 @@ export function getAllowedViewsForUser(user?: User | null, allUsers?: User[]): S
         allowed.add('board');
         allowed.add('stock-approvals');
         allowed.add('add-product');
-        if (isAdmin) allowed.add('audit-log'); // Stock Audit: inventory admin and full admin only (the database says the same)
+        if (isAdminOfTeam(user, 'inventory')) allowed.add('audit-log'); // Stock Audit: inventory admin and full admin only (the database says the same)
         break;
       case 'calendar':
         allowed.add('calendar');
@@ -243,7 +250,7 @@ export function getAllowedViewsForUser(user?: User | null, allUsers?: User[]): S
         allowed.add('calendar');
         allowed.add('board');
         allowed.add('marketing');
-        if (isAdmin) allowed.add('audit-log'); // Marketing admin sees only the "Product photo requests" part of Stock Audit (the log itself stays inventory admin + full admin in the database)
+        if (isAdminOfTeam(user, 'marketing')) allowed.add('audit-log'); // Marketing admin sees only the "Product photo requests" part of Stock Audit (the log itself stays inventory admin + full admin in the database)
         break;
       case 'budgeting':
         allowed.add('sourcing'); // view only (see isSourcingViewOnly); database already allows reading only
@@ -289,7 +296,7 @@ export function isUserMarketingMember(
 export function canFullEditProducts(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user)) return false;
   if (isFullAccessAdmin(user, allUsers)) return true;
-  return isUserAdmin(user) && getUserAssignedTeams(user).includes('inventory');
+  return isAdminOfTeam(user, 'inventory');
 }
 
 /**
@@ -299,9 +306,7 @@ export function canFullEditProducts(user?: User | null, allUsers?: User[]): bool
 export function canDirectEditProductMedia(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user)) return false;
   if (isFullAccessAdmin(user, allUsers)) return true;
-  if (!isUserAdmin(user)) return false;
-  const teams = getUserAssignedTeams(user);
-  return teams.includes('inventory') || teams.includes('marketing');
+  return isAdminOfTeam(user, 'inventory') || isAdminOfTeam(user, 'marketing');
 }
 
 /** Inventory staff and Marketing staff cannot change a photo themselves; they send a request. */

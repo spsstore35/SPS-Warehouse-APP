@@ -2517,6 +2517,7 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                   : undefined
               );
               if (contactRes && contactRes.ok === false) {
+                setShowEditConfirmModal(false); // back to the edit form so the problem can be fixed (the reason is shown in the message)
                 return;
               }
             }
@@ -2564,6 +2565,11 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                     <div className="text-slate-600">
                       Phone: <strong>{nextCleanPhone || 'Cleared'}</strong>
                     </div>
+                    {editEmail.trim().toLowerCase() !== realEmailOf(userToEditRole) && (
+                      <div className="text-slate-600">
+                        Email: <strong>{editEmail.trim().toLowerCase()}</strong>
+                      </div>
+                    )}
                   </div>
                 )}
 

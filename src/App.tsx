@@ -1414,7 +1414,7 @@ export default function App() {
     // Save product to Supabase FIRST so foreign key constraint is satisfied and no unsaved data remains in state
     try {
       const canInsertProducts =
-        isFullAccessAdmin(currentUser, users) || (isAdmin && getUserAssignedTeams(currentUser).includes('inventory'));
+        canFullEditProducts(currentUser, users);
       if (isEdit && !canInsertProducts) await applyProductMediaToDb(finalProd);
       else await upsertProductToDb(finalProd);
     } catch (err: any) {
@@ -5574,7 +5574,7 @@ export default function App() {
               title="Product photo requests"
             />
           )}
-          {(isFullAccessAdmin(currentUser, users) || getUserAssignedTeams(currentUser).includes('inventory')) && (
+          {canFullEditProducts(currentUser, users) && (
           <AuditLogView
             logs={auditLogs}
             products={products}
@@ -6013,6 +6013,7 @@ export default function App() {
         pendingShortageCount={pendingShortageRequestsCount}
         pendingPublicBookingReqCount={pendingPublicBookingReqCount}
         pendingClientBookingReqCount={pendingClientBookingReqCount}
+        onProfileUpdated={(patch) => setCurrentUser((u) => (u ? { ...u, ...Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== undefined || k === 'avatarUrl')) } : u))}
         approvalsTab={approvalsTab}
         onOpenAddProduct={() => {
           if (!canUserAccessView(currentUser, 'add-product', users)) return;
