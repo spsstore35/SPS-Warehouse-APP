@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import { PhoneField } from './PhoneField';
 import { DEFAULT_PHONE_COUNTRY, splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 import { batchLabel } from '../utils/sourcing';
@@ -334,6 +335,7 @@ export const StartBatchModal: React.FC<StartBatchModalProps> = ({
   onClose,
   onCreateBatch,
 }) => {
+  const canSeeStock = useCanSeeStock();
   const [batchCode, setBatchCode] = useState('');
   const [quantity, setQuantity] = useState<number>(100);
   const [variantQtyDraft, setVariantQtyDraft] = useState<Record<string, number> | null>(null);
@@ -641,7 +643,7 @@ export const StartBatchModal: React.FC<StartBatchModalProps> = ({
               >
                 {product.variants.map((v) => (
                   <option key={v.id} value={v.id}>
-                    Size {v.size} · {v.colorName} (Current: {v.quantity} pcs)
+                    Size {v.size} · {v.colorName}{canSeeStock ? ` (Current: ${v.quantity} pcs)` : ''}
                   </option>
                 ))}
               </select>
@@ -837,6 +839,7 @@ export const CompleteStockInModal: React.FC<CompleteStockInModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const canSeeStock = useCanSeeStock();
   const [finalQuantity, setFinalQuantity] = useState<number>(0);
   const [variantId, setVariantId] = useState<string>('');
   const [partsDraft, setPartsDraft] = useState<Record<string, number> | null>(null);
@@ -885,7 +888,7 @@ export const CompleteStockInModal: React.FC<CompleteStockInModalProps> = ({
                 const vv = product.variants.find((x) => x.id === vid);
                 return (
                   <div key={vid} className="flex items-center gap-2">
-                    <span className="flex-1 text-xs font-semibold text-slate-800">{vv ? `Size ${vv.size} · ${vv.colorName} (${vv.quantity} in stock)` : 'Item'}</span>
+                    <span className="flex-1 text-xs font-semibold text-slate-800">{vv ? `Size ${vv.size} · ${vv.colorName}${canSeeStock ? ` (${vv.quantity} in stock)` : ''}` : 'Item'}</span>
                     <input
                       type="number"
                       min={0}
@@ -926,7 +929,7 @@ export const CompleteStockInModal: React.FC<CompleteStockInModalProps> = ({
                 >
                   {product.variants.map((v) => (
                     <option key={v.id} value={v.id}>
-                      Size {v.size} · {v.colorName} ({v.quantity} in stock)
+                      Size {v.size} · {v.colorName}{canSeeStock ? ` (${v.quantity} in stock)` : ''}
                     </option>
                   ))}
                 </select>

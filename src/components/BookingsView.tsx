@@ -1,5 +1,7 @@
 import { batchLabel } from '../utils/sourcing';
 import React, { useState, useEffect, useMemo } from 'react';
+import { useCanSeeStock } from '../utils/stockVisibility';
+import { stockShortByFromDb } from '../services/supabaseService';
 import { fetchOrderStockOwedFromDb } from '../services/supabaseService';
 import DeliveryEstimateLine from './DeliveryEstimateLine';
 import {
@@ -213,6 +215,33 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       })
       .filter(Boolean);
   };
+  // Users without stock numbers: "short by N" for orders that have not taken stock yet ("bookingId|variantId" -> N).
+  const canSeeStock = useCanSeeStock();
+  const [pendingShort, setPendingShort] = useState<Record<string, number>>({});
+  const pendingKey = bookings
+    .filter((b) => !b.inventoryDeducted && b.status === 'pending')
+    .map((b) => `${b.id}:${b.items.map((it) => `${it.variantId}x${it.quantity}`).join(',')}`)
+    .join('|');
+  useEffect(() => {
+    if (canSeeStock) return;
+    let cancelled = false;
+    const list = bookings.filter((b) => !b.inventoryDeducted && b.status === 'pending').slice(0, 60);
+    Promise.all(
+      list.map((b) => {
+        const per = new Map<string, number>();
+        b.items.forEach((it) => per.set(it.variantId, (per.get(it.variantId) || 0) + (it.quantity || 0)));
+        return stockShortByFromDb(Array.from(per.entries()).map(([variantId, qty]) => ({ variantId, qty })))
+          .then((m) => ({ id: b.id, m }))
+          .catch(() => ({ id: b.id, m: {} as Record<string, number> }));
+      })
+    ).then((res) => {
+      if (cancelled) return;
+      const out: Record<string, number> = {};
+      res.forEach((r) => Object.entries(r.m).forEach(([vid, n]) => { out[`${r.id}|${vid}`] = n; }));
+      setPendingShort(out);
+    });
+    return () => { cancelled = true; };
+  }, [pendingKey, canSeeStock]);
   const refreshOwed = () => {
     fetchOrderStockOwedFromDb().then(setOwedMap).catch(() => {});
   };
@@ -252,7 +281,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       const prod = products.find((p) => p.id === it.productId);
       const variant = prod?.variants.find((v) => v.id === it.variantId);
       const liveAvail = variant ? variant.quantity : it.availableStock ?? 0;
-      const deficit = booking.inventoryDeducted ? owedMap[`${booking.id}|${it.variantId}`] || 0 : Math.max(0, (it.quantity || 0) - liveAvail);
+      const deficit = booking.inventoryDeducted ? owedMap[`${booking.id}|${it.variantId}`] || 0 : canSeeStock ? Math.max(0, (it.quantity || 0) - liveAvail) : pendingShort[`${booking.id}|${it.variantId}`] || 0;
       if (deficit <= 0) return;
 
       const wf = workflows.find((w) => w.productId === it.productId);
@@ -314,7 +343,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       const prod = products.find((p) => p.id === it.productId);
       const variant = prod?.variants.find((v) => v.id === it.variantId);
       const liveAvail = variant ? variant.quantity : it.availableStock ?? 0;
-      const deficit = b.inventoryDeducted ? owedMap[`${b.id}|${it.variantId}`] || 0 : Math.max(0, (it.quantity || 0) - liveAvail);
+      const deficit = b.inventoryDeducted ? owedMap[`${b.id}|${it.variantId}`] || 0 : canSeeStock ? Math.max(0, (it.quantity || 0) - liveAvail) : pendingShort[`${b.id}|${it.variantId}`] || 0;
       if (deficit > 0) {
         shortageItems.push({
           productId: it.productId,

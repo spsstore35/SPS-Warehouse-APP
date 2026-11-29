@@ -270,16 +270,18 @@ export async function fetchProductsFromDb(): Promise<Product[]> {
   } catch (_e) {}
 
   // Leaders never get quantities: the database gives them a view without quantity columns.
-  let isLeaderRole = false;
-  try {
-    const { data: roleData } = await supabase.rpc('app_role');
-    isLeaderRole = roleData === 'leader';
-  } catch {
-    /* function not installed yet */
-  }
-  const { data: variantsData, error: varError } = await fetchAllRows(
-    isLeaderRole ? 'leader_product_variants' : 'product_variants'
+  // Stock numbers come only from the real table, and the database only lets full admin, Inventory
+  // and Marketing read it. Everyone else reads sizes/colours from a view that has no quantities.
+  const canSeeStock = await fetchCanSeeStockFromDb();
+  let { data: variantsData, error: varError } = await fetchAllRows(
+    canSeeStock ? 'product_variants' : 'variants_basic'
   );
+  if (varError && !canSeeStock && /variants_basic/.test(String(varError.message || ''))) {
+    // View not installed yet: use the old leader view.
+    const fb = await fetchAllRows('leader_product_variants');
+    variantsData = fb.data;
+    varError = fb.error;
+  }
 
   if (varError) throw varError;
 
@@ -775,7 +777,7 @@ export async function receiveBatchStockInDb(
   batchId: string,
   variantId: string,
   qty: number
-): Promise<{ newQuantity: number; reserved: number }> {
+): Promise<{ newQuantity: number | null; reserved: number | null }> {
   const { data, error } = await supabase.rpc('receive_batch_stock', {
     p_batch_id: batchId,
     p_variant_id: variantId,
@@ -783,7 +785,8 @@ export async function receiveBatchStockInDb(
   });
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
-  return { newQuantity: Number(row.new_quantity), reserved: Number(row.reserved) };
+  const hide = row.new_quantity === null || row.new_quantity === undefined;
+  return { newQuantity: hide ? null : Number(row.new_quantity), reserved: hide ? null : Number(row.reserved) };
 }
 
 /**
@@ -1396,6 +1399,8 @@ export async function fetchBookingsFromDb(): Promise<Booking[]> {
   }
 
   const allItems = itemsData || [];
+  // Old stock snapshots live in a table only the stock roles can read (empty for everyone else).
+  const itemStockSnap = await fetchBookingItemStockFromDb();
 
   return bookingsData.map((b: any) => {
     const lineItems: BookingItem[] = allItems
@@ -1413,10 +1418,10 @@ export async function fetchBookingsFromDb(): Promise<Booking[]> {
         quantity: it.quantity,
         unitPrice: Number(it.unit_price) || 0,
         totalPrice: Number(it.total_price) || 0,
-        availableStock: it.available_stock ?? 0,
+        availableStock: itemStockSnap[it.id]?.availableStock ?? it.available_stock ?? 0,
         deficitQuantity: it.deficit_quantity ?? 0,
-        minThreshold: it.min_threshold ?? 5,
-        recommendedProduction: it.recommended_production ?? 0,
+        minThreshold: itemStockSnap[it.id]?.minThreshold ?? it.min_threshold ?? 5,
+        recommendedProduction: itemStockSnap[it.id]?.recommendedProduction ?? it.recommended_production ?? 0,
       }));
 
     return {
@@ -2774,5 +2779,52 @@ export async function shareBookingTaskInDb(
     return { ok: true };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Sync error' };
+  }
+}
+
+
+/** Troops/Budgeting: how many pieces each line is missing (never the stock itself). variantId -> short by N. */
+export async function stockShortByFromDb(lines: { variantId: string; qty: number }[]): Promise<Record<string, number>> {
+  if (lines.length === 0) return {};
+  const { data, error } = await supabase.rpc('stock_short_by', {
+    p_lines: lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
+  });
+  if (error) throw error;
+  const out: Record<string, number> = {};
+  (data || []).forEach((r: any) => { out[String(r.variant_id)] = Number(r.short_by); });
+  return out;
+}
+
+/** Take stock for an order without knowing the stock: the database takes what exists and returns how many are still owed. */
+export async function takeOrderStockInDb(ref: string, variantId: string, qty: number): Promise<number> {
+  const { data, error } = await supabase.rpc('take_order_stock', { p_ref: ref, p_variant_id: variantId, p_qty: qty });
+  if (error) throw error;
+  return Number(data) || 0;
+}
+
+/** Old stock snapshots of order lines (itemId -> numbers). Only the stock roles can read them. */
+export async function fetchBookingItemStockFromDb(): Promise<Record<string, { availableStock: number; minThreshold: number | null; recommendedProduction: number }>> {
+  const { data, error } = await supabase.from('booking_item_stock').select('item_id, available_stock, min_threshold, recommended_production').limit(10000);
+  if (error) return {};
+  const out: Record<string, { availableStock: number; minThreshold: number | null; recommendedProduction: number }> = {};
+  (data || []).forEach((r: any) => {
+    out[String(r.item_id)] = {
+      availableStock: Number(r.available_stock) || 0,
+      minThreshold: r.min_threshold === null || r.min_threshold === undefined ? null : Number(r.min_threshold),
+      recommendedProduction: Number(r.recommended_production) || 0,
+    };
+  });
+  return out;
+}
+
+
+/** Does the database let this user read stock numbers? (true when the database has no such rule yet) */
+export async function fetchCanSeeStockFromDb(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('app_can_see_stock');
+    if (error) return true;
+    return data === true;
+  } catch {
+    return true;
   }
 }

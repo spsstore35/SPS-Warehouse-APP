@@ -2,6 +2,8 @@ import { PhoneField } from './PhoneField';
 import { splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 import { getAssignableMembers } from '../utils/security';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useCanSeeStock } from '../utils/stockVisibility';
+import { stockShortByFromDb } from '../services/supabaseService';
 import {
   Product,
   ProductVariant,
@@ -239,6 +241,34 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
     return [];
   });
+
+  // No stock numbers for this user: the database tells us only how many pieces each line is short by.
+  const canSeeStock = useCanSeeStock();
+  const shortKey = items.map((it) => `${it.variantId}:${it.quantity}`).join('|');
+  useEffect(() => {
+    if (canSeeStock || items.length === 0) return;
+    let cancelled = false;
+    const perVariant = new Map<string, number>();
+    items.forEach((it) => perVariant.set(it.variantId, (perVariant.get(it.variantId) || 0) + (it.quantity || 0)));
+    stockShortByFromDb(Array.from(perVariant.entries()).map(([variantId, qty]) => ({ variantId, qty })))
+      .then((shortMap) => {
+        if (cancelled) return;
+        const used = new Set<string>();
+        setItems((prev) => {
+          let changed = false;
+          const next = prev.map((it) => {
+            const short = used.has(it.variantId) ? 0 : shortMap[it.variantId] || 0;
+            used.add(it.variantId);
+            if (it.deficitQuantity === short && it.availableStock === 0 && it.recommendedProduction === 0) return it;
+            changed = true;
+            return { ...it, deficitQuantity: short, availableStock: 0, minThreshold: 0, recommendedProduction: 0 };
+          });
+          return changed ? next : prev;
+        });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [shortKey, canSeeStock]);
 
   // Category Filter state before Item Model
   const [selectedCategory, setSelectedCategory] = useState<string>('All Categories');
@@ -1467,7 +1497,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       {/* Clean Warehouse Stock Row (Single Deficit remains at header only) */}
                       <div className="flex items-center justify-between text-[11px] px-0.5">
                         <span className="text-slate-500 font-mono tabular-nums">
-                          Warehouse stock: <strong className="text-slate-700">{it.availableStock}</strong> units
+                          {canSeeStock ? (<>Warehouse stock: <strong className="text-slate-700">{it.availableStock}</strong> units</>) : it.deficitQuantity > 0 ? (<>Short by <strong className="text-rose-700">{it.deficitQuantity}</strong></>) : null}
                         </span>
                         {it.deficitQuantity <= 0 && (
                           <span className="text-emerald-700 font-bold">In Stock</span>
@@ -1486,7 +1516,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         <th className="py-2.5 px-3 text-center">Quantity</th>
                         <th className="py-2.5 px-3 text-right">Unit Price (EGP)</th>
                         <th className="py-2.5 px-3 text-right">Total (EGP)</th>
-                        <th className="py-2.5 px-3 text-center">Warehouse Stock</th>
+                        {canSeeStock && <th className="py-2.5 px-3 text-center">Warehouse Stock</th>}
                         <th className="py-2.5 px-3 text-center">Deficit</th>
                         <th className="py-2.5 px-2 text-center">Action</th>
                       </tr>
@@ -1544,14 +1574,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                             {it.totalPrice.toFixed(2)} EGP
                           </td>
 
-                          <td className="py-3 px-3 text-center font-mono font-semibold text-slate-600">
-                            {it.availableStock} units
-                          </td>
+                          {canSeeStock && (
+                            <td className="py-3 px-3 text-center font-mono font-semibold text-slate-600">
+                              {it.availableStock} units
+                            </td>
+                          )}
 
                           <td className="py-3 px-3 text-center">
                             {it.deficitQuantity > 0 ? (
                               <span className="inline-block font-mono font-black text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg">
-                                +{it.deficitQuantity} to make
+                                {canSeeStock ? `+${it.deficitQuantity} to make` : `Short by ${it.deficitQuantity}`}
                               </span>
                             ) : (
                               <span className="text-emerald-600 font-semibold text-[11px]">

@@ -63,6 +63,7 @@ import {
   normalizeUsername,
   normalizePhoneNumber,
   isBookingInMySubTeam,
+  canSeeStockQuantities,
 } from './utils/security';
 import {
   checkSupabaseConnection,
@@ -74,6 +75,10 @@ import {
   updateUserRoleInDb,
   updateVariantQuantityInDb,
   applyStockChangeInDb,
+  takeOrderStockInDb,
+  fetchCanSeeStockFromDb,
+  stockShortByFromDb,
+  fetchBookingItemStockFromDb,
   fetchStockReservedFromDb,
   previewStockAdjustInDb,
   recordOrderShortfallInDb,
@@ -158,6 +163,7 @@ import { CalendarView } from './components/CalendarView';
 import { TeamBoardView } from './components/TeamBoardView';
 import { SourcingOperationsView } from './components/SourcingOperationsView';
 import { appConfirm, AppConfirmHost } from './components/AppConfirm';
+import { StockVisibilityProvider } from './utils/stockVisibility';
 import ShortageNeedsPanel, { NeedsTiles, NeedsList, type NeedsKind, type LowStockNote } from './components/ShortageNeedsPanel';
 import { estimateProductionDays, readSafetyDays } from './utils/deliveryEstimate';
 import ShortageStartModal from './components/ShortageStartModal';
@@ -187,8 +193,15 @@ import {
 export default function App() {
   // State (strictly DB-driven; only signed-in user session persists locally)
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  // Stock numbers: the database decides (full admin, Inventory, Marketing). Until it answers, use the same rule locally.
+  const [dbCanSeeStock, setDbCanSeeStock] = useState<boolean | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
+  const canSeeStock = dbCanSeeStock ?? canSeeStockQuantities(currentUser, users);
+  useEffect(() => {
+    if (!currentUser) { setDbCanSeeStock(null); return; }
+    fetchCanSeeStockFromDb().then(setDbCanSeeStock).catch(() => setDbCanSeeStock(null));
+  }, [currentUser?.id]);
   const [products, setProducts] = useState<Product[]>([]);
   const [requests, setRequests] = useState<AdjustmentRequest[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -2114,7 +2127,7 @@ export default function App() {
       const prod = products.find((p) => p.id === it.productId);
       const variant = prod?.variants.find((v) => v.id === it.variantId);
       const avail = booking.inventoryDeducted ? it.quantity : (variant ? variant.quantity : 0);
-      const shortQty = Math.max(0, it.quantity - avail);
+      const shortQty = canSeeStock ? Math.max(0, it.quantity - avail) : booking.inventoryDeducted ? 0 : it.deficitQuantity || 0;
       if (shortQty > 0) {
         totalShortUnits += shortQty;
         shortLines.push(`• ${it.productName} (${it.size || 'Std'} / ${it.colorName}): Need ${shortQty} more`);
@@ -2344,7 +2357,11 @@ export default function App() {
         const prod = products.find((p) => p.id === it.productId);
         const variant = prod?.variants.find((v) => v.id === it.variantId);
         const available = variant ? variant.quantity : 0;
-        const shortQty = Math.max(0, it.quantity - available);
+        const shortQty = canSeeStock
+          ? Math.max(0, it.quantity - available)
+          : booking.inventoryDeducted
+          ? shortageNotes.filter((n) => n.bookingId === booking.id && n.variantId === it.variantId).reduce((t, n) => t + n.owed, 0)
+          : it.deficitQuantity || 0;
         return { item: it, prod, variant, shortQty };
       })
       .filter((entry) => entry.shortQty > 0);
@@ -2724,6 +2741,7 @@ export default function App() {
     let nextProducts = [...products];
     const variantDbUpdates: { variantId: string; newQty: number; delta: number }[] = [];
     const shortfalls: { variantId: string; owed: number }[] = [];
+    const hiddenTakes: { variantId: string; qty: number }[] = [];
 
     // INVENTORY RULE: If created directly in preparing (deposit confirmed upfront), reserve & deduct available stock!
     // Otherwise, booking remains in 'pending' and inventory stock is NOT touched.
@@ -2734,6 +2752,7 @@ export default function App() {
           const prod = nextProducts[prodIndex];
           const nextVariants = prod.variants.map((v) => {
             if (v.id === item.variantId) {
+              if (!canSeeStock) { hiddenTakes.push({ variantId: v.id, qty: item.quantity }); return v; }
               const deductUnits = Math.min(item.quantity, Math.max(0, v.quantity));
               const updatedQty = Math.max(0, v.quantity - deductUnits);
               if (deductUnits > 0) {
@@ -2766,6 +2785,7 @@ export default function App() {
       });
       newBooking.inventoryDeducted = true;
       saveOrderShortfalls(newBooking.id, shortfalls, newBooking);
+      runHiddenTakes(newBooking.id, hiddenTakes, newBooking);
     }
 
     lastBookingMutationAtRef.current = Date.now();
@@ -3053,6 +3073,7 @@ export default function App() {
     const nextProducts = [...products];
     const variantDbUpdates: { variantId: string; newQty: number; delta: number }[] = [];
     const shortfalls: { variantId: string; owed: number }[] = [];
+    const hiddenTakes: { variantId: string; qty: number }[] = [];
     let affectedBooking: Booking | undefined;
 
     const updatedBookings = bookings.map((b) => {
@@ -3071,6 +3092,7 @@ export default function App() {
             const prod = nextProducts[prodIndex];
             const nextVariants = prod.variants.map((v) => {
               if (v.id === item.variantId) {
+                if (!canSeeStock) { hiddenTakes.push({ variantId: v.id, qty: item.quantity }); return v; }
                 const deductUnits = Math.min(item.quantity, Math.max(0, v.quantity));
                 const updatedQty = Math.max(0, v.quantity - deductUnits);
                 if (deductUnits > 0) {
@@ -3133,6 +3155,7 @@ export default function App() {
         });
       });
       saveOrderShortfalls(bookingId, shortfalls);
+      runHiddenTakes(bookingId, hiddenTakes);
 
       lastBookingMutationAtRef.current = Date.now();
       setBookings(updatedBookings);
@@ -3958,13 +3981,12 @@ export default function App() {
     const lines = items.map((it) => {
       const prod = products.find((p) => p.variants.some((v) => v.id === it.variantId));
       const v = prod?.variants.find((x) => x.id === it.variantId);
-      return `• ${prod?.name || 'Item'} (${v?.size || 'Std'}${v?.colorName ? ' / ' + v.colorName : ''}): make ${it.owed}`;
+      return `• ${prod?.name || 'Item'} (${v?.size || 'Std'}${v?.colorName ? ' / ' + v.colorName : ''})`;
     });
-    const total = items.reduce((sum, i) => sum + i.owed, 0);
     const purchMember = users.find((u) => u.status === 'active' && (u.assignedTeams || []).includes('purchases') && isUserAdmin(u));
     const task: CalendarItem = {
       id: `task_purch_${bookingId}`,
-      title: `[Batch needed] Order #${booking?.bookingNumber || ''} (${total} pcs short)`,
+      title: `[Batch needed] Order #${booking?.bookingNumber || ''}`,
       itemType: 'task',
       startDate: today,
       endDate: today,
@@ -3983,6 +4005,24 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     upsertCalendarItemsBatch([task]);
+  };
+
+  // Users who may not see stock numbers: the database takes the stock for the order and tells us only how many
+  // pieces are still missing (owed). Same result as the normal path, without ever showing the stock.
+  const runHiddenTakes = (bookingId: string, takes: { variantId: string; qty: number }[], bk?: Booking) => {
+    if (takes.length === 0) return;
+    (async () => {
+      const owedList: { variantId: string; owed: number }[] = [];
+      for (const t of takes) {
+        try {
+          const owed = await takeOrderStockInDb(bookingId, t.variantId, t.qty);
+          if (owed > 0) owedList.push({ variantId: t.variantId, owed });
+        } catch (err: any) {
+          showToast(`Stock was NOT saved in the database: ${err?.message || 'sync failed'}`);
+        }
+      }
+      if (owedList.length > 0) saveOrderShortfalls(bookingId, owedList, bk);
+    })();
   };
 
   // Stock was short when the deposit was confirmed: remember what the order still waits for.
@@ -4123,8 +4163,10 @@ export default function App() {
       for (const part of parts) {
         try {
           const r = await receiveBatchStockInDb(batchId, part.variantId, part.qty);
-          if (r.reserved > 0) showToast(`${r.reserved} unit(s) were taken for the waiting order. Stock is now ${r.newQuantity}.`);
-          setProducts((prev) => prev.map((p) => p.id !== product.id ? p : (() => { const vs = p.variants.map((v) => (v.id === part.variantId ? { ...v, quantity: r.newQuantity } : v)); return { ...p, variants: vs, totalQuantity: vs.reduce((t, v) => t + v.quantity, 0) }; })()));
+          if (r.newQuantity !== null && r.reserved !== null) {
+            if (r.reserved > 0) showToast(`${r.reserved} unit(s) were taken for the waiting order. Stock is now ${r.newQuantity}.`);
+            setProducts((prev) => prev.map((p) => p.id !== product.id ? p : (() => { const vs = p.variants.map((v) => (v.id === part.variantId ? { ...v, quantity: r.newQuantity as number } : v)); return { ...p, variants: vs, totalQuantity: vs.reduce((t, v) => t + v.quantity, 0) }; })()));
+          }
           setTimeout(refreshShortageNotes, 800);
         } catch (err: any) {
           showToast(`Database stock update error: ${err?.message || 'Sync failed'}`);
@@ -4151,14 +4193,16 @@ export default function App() {
         productImage: product.image,
         variantSize: sizeText,
         variantColor: pv.colorName,
-        oldQuantity: oldQty,
-        newQuantity: newQty,
+        oldQuantity: canSeeStock ? oldQty : 0,
+        newQuantity: canSeeStock ? newQty : 0,
         delta: part.qty,
-        totalQuantityBefore: oldTotal,
-        totalQuantityAfter: newTotal,
+        totalQuantityBefore: canSeeStock ? oldTotal : 0,
+        totalQuantityAfter: canSeeStock ? newTotal : 0,
         reason: `Batch Stock-In (Gard): ${batchLabel(batch)}`,
-        summary: `Batch ${batchLabel(batch)} Stocked In (+${part.qty}): "${product.name}" [${sizeText} / ${pv.colorName}] (${oldQty} -> ${newQty})`,
-        details: `Completed production batch ${batchLabel(batch)}. Stock added via Gard: +${part.qty} pcs (${sizeText} / ${pv.colorName}). Inventory updated from ${oldTotal} to ${newTotal} pcs.`,
+        summary: canSeeStock
+          ? `Batch ${batchLabel(batch)} Stocked In (+${part.qty}): "${product.name}" [${sizeText} / ${pv.colorName}] (${oldQty} -> ${newQty})`
+          : `Batch ${batchLabel(batch)} Stocked In (+${part.qty}): "${product.name}" [${sizeText} / ${pv.colorName}] (stock level not recorded: received by a user without stock access)`,
+        details: `Completed production batch ${batchLabel(batch)}. Stock added via Gard: +${part.qty} pcs (${sizeText} / ${pv.colorName}). ${canSeeStock ? `Inventory updated from ${oldTotal} to ${newTotal} pcs.` : ''}`,
       };
       newLog = newLog || log;
       setAuditLogs((prev) => [log, ...prev]);
@@ -4907,7 +4951,7 @@ export default function App() {
   const showQueueKpiCard = !isLeader && (showAccountKpi || showStockKpi || showWorkerReqKpi);
 
   return (
-    <>
+    <StockVisibilityProvider canSee={canSeeStock}>
       <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-20 md:pb-8 selection:bg-amber-500/20 selection:text-amber-900 print:hidden">
         {/* Top Bar Header */}
         <Header
@@ -4935,7 +4979,7 @@ export default function App() {
           <div className="space-y-6">
             {/* KPI Metric Strip in Clean Light Mode (hidden for Scout Leader) */}
             {!isLeader && (
-            <div className={`grid grid-cols-2 ${showQueueKpiCard ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3`}>
+            <div className={`grid grid-cols-2 ${canSeeStock ? (showQueueKpiCard ? 'sm:grid-cols-4' : 'sm:grid-cols-3') : (showQueueKpiCard ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} gap-3`}>
               <button
                 type="button"
                 onClick={() => {
@@ -4974,6 +5018,7 @@ export default function App() {
                 </div>
               </button>
 
+              {canSeeStock && (
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm">
                 <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                   Total Units In Stock
@@ -4983,6 +5028,7 @@ export default function App() {
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Sum of all size/colors</div>
               </div>
+              )}
 
               {/* Account Approvals / Stock Approvals / My Requests KPI Card (RBAC-scoped) */}
               {showQueueKpiCard && (
@@ -5030,6 +5076,7 @@ export default function App() {
               )}
 
               {/* Low Stock KPI */}
+              {canSeeStock && (
               <div
                 onClick={() => setFilterLowStockOnly(!filterLowStockOnly)}
                 className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
@@ -5050,6 +5097,7 @@ export default function App() {
                   {filterLowStockOnly ? 'Filtered: click to reset' : 'Click to filter low stock'}
                 </div>
               </div>
+              )}
             </div>
             )}
 
@@ -6620,6 +6668,6 @@ export default function App() {
           }}
         />
       )}
-    </>
+    </StockVisibilityProvider>
   );
 };
