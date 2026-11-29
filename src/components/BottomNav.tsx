@@ -115,10 +115,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             className="relative flex flex-col items-center justify-center min-h-[44px] py-1 text-slate-500 hover:text-slate-800 transition-colors"
           >
             <div
-              className="w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black text-white mb-0.5 shadow-xs"
+              className="w-6 h-6 overflow-hidden rounded-md flex items-center justify-center text-[11px] font-black text-white mb-0.5 shadow-xs"
               style={{ backgroundColor: currentUser.avatarColor || '#059669' }}
             >
-              {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'L'}
+              {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'L')}
             </div>
             <span className="text-[10px] tracking-tight font-medium">Account</span>
           </button>
@@ -200,10 +200,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           >
             <div className="relative">
               <div
-                className="w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black text-white mb-0.5 shadow-xs"
+                className="w-6 h-6 overflow-hidden rounded-md flex items-center justify-center text-[11px] font-black text-white mb-0.5 shadow-xs"
                 style={{ backgroundColor: currentUser.avatarColor || (isAdmin ? '#d97706' : '#0284c7') }}
               >
-                {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U')}
               </div>
               {((canAccountApprovals && pendingAccountsCount > 0) ||
                 pendingPublicBookingReqCount + pendingClientBookingReqCount > 0 ||
@@ -236,10 +236,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center text-lg font-black text-white shrink-0 shadow-sm"
+                  className="w-11 h-11 overflow-hidden rounded-xl flex items-center justify-center text-lg font-black text-white shrink-0 shadow-sm"
                   style={{ backgroundColor: currentUser.avatarColor || (isAdmin ? '#d97706' : isLeader ? '#059669' : '#0284c7') }}
                 >
-                  {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                  {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U')}
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base font-black text-slate-900 truncate">

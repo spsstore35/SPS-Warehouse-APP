@@ -113,6 +113,7 @@ export function buildUserFromRows(profile: any, teamRows: Array<{ team_id: strin
     requestedRole: normalizeRole(profile.requested_role || profile.role),
     employeeId: profile.employee_id || undefined,
     avatarColor: profile.avatar_color || undefined,
+    avatarUrl: profile.avatar_url || undefined,
     assignedTeams: allTeams,
     adminTeams,
     assignedFare2: Array.isArray(profile.assigned_fare2) ? profile.assigned_fare2.map(String) : [],

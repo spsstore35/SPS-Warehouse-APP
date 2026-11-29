@@ -1,3 +1,4 @@
+import { TeamRequestsPanel } from './components/TeamRequestsPanel';
 import { batchLabel } from './utils/sourcing';
 import { loadSessionUser, signOutUser } from './services/authService';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -44,6 +45,9 @@ import {
   isUserMarketingMember,
   canEditProductMediaAndColors,
   canFullEditProducts,
+  getUserAssignedTeams,
+  canDirectEditProductMedia,
+  canRequestProductMedia,
   canUserAccessView,
   canUserEditBookings,
   canUserManageOrders,
@@ -1090,8 +1094,10 @@ export default function App() {
     const existingProd = products.find((p) => p.id === product.id);
     const isEdit = Boolean(existingProd);
     const isAdmin = isUserAdmin(currentUser);
+    // Inventory/Marketing staff cannot change a photo directly: their save becomes a request for an admin.
+    const isPhotoRequest = Boolean(isEdit && existingProd && canRequestProductMedia(currentUser, users));
     const isMarketingRestrictedSave = Boolean(
-      isEdit && existingProd && !isAdmin && isUserMarketingMember(currentUser)
+      isEdit && existingProd && (isPhotoRequest || (!isAdmin && isUserMarketingMember(currentUser)))
     );
 
     // If Marketing staff edits an existing product, preserve protected Admin fields (name, SKU, price, category, status, stock counts)
@@ -1125,6 +1131,24 @@ export default function App() {
           createdByName: product.createdByName || currentUser?.name || 'Staff',
           createdById: product.createdById || currentUser?.id,
         };
+
+    if (isPhotoRequest && existingProd && currentUser) {
+      const requesterTeams = getUserAssignedTeams(currentUser);
+      handleSubmitTeamRequest({
+        teamScope: requesterTeams.includes('marketing') ? 'marketing' : 'inventory',
+        entityType: 'product_media',
+        actionType: 'update',
+        title: `Photos / colors / description: ${existingProd.name}`,
+        summary: `${currentUser.name} asks to change the photos, colors or description of "${existingProd.name}" (${existingProd.sku}).`,
+        payload: { productId: existingProd.id, product: finalProd },
+        targetId: existingProd.id,
+      });
+      setShowAddModal(false);
+      setProductToEdit(undefined);
+      setProductEditScope(undefined);
+      setDetailProduct(null);
+      return;
+    }
 
     if (finalProd.folder && !customFolders.some((f) => f.toLowerCase() === finalProd.folder!.toLowerCase())) {
       const nextFolders = [...customFolders, finalProd.folder];
@@ -2004,26 +2028,27 @@ export default function App() {
   const handleUserContactChange = async (
     userId: string,
     username?: string,
-    phone?: string
+    phone?: string,
+    email?: string
   ): Promise<{ ok: boolean; error?: string }> => {
     if (currentUser && !isUserAdmin(currentUser)) {
       showToast('Only Admins can update account login credentials.');
       return { ok: false, error: 'Unauthorized' };
     }
-    const res = await updateUserContactInDb(userId, username, phone);
+    const res = await updateUserContactInDb(userId, username, phone, email);
     if (!res.ok) {
       showToast(res.error || 'Failed to update username/phone.');
       return { ok: false, error: res.error };
     }
     setUsers((prev) =>
       prev.map((u) =>
-        u.id === userId ? { ...u, username: res.username, phone: res.phone } : u
+        u.id === userId ? { ...u, username: res.username, phone: res.phone, ...(res.email ? { email: res.email } : {}) } : u
       )
     );
     if (currentUser && currentUser.id === userId) {
-      setCurrentUser({ ...currentUser, username: res.username, phone: res.phone });
+      setCurrentUser({ ...currentUser, username: res.username, phone: res.phone, ...(res.email ? { email: res.email } : {}) });
     }
-    showToast('Updated account login username & phone number.');
+    showToast('Updated account login details (username, phone, email).');
     return { ok: true };
   };
 
@@ -4408,7 +4433,8 @@ export default function App() {
     if (
       !currentUser ||
       (!isFullAccessAdmin(currentUser, users) &&
-        !canUserManageTeamScope(currentUser, req.teamScope, users))
+        !canUserManageTeamScope(currentUser, req.teamScope, users) &&
+        !(req.entityType === 'product_media' && canDirectEditProductMedia(currentUser, users)))
     ) {
       showToast('Only an Admin of this team or Full-Access Admin can approve requests.');
       return;
@@ -4456,6 +4482,30 @@ export default function App() {
           handleAdvanceBookingStatus(req.payload.bookingId, req.payload.nextStatus, true);
         }
         break;
+      case 'product_media': {
+        // Apply only the photo / color / description changes on top of the CURRENT product (stock is never touched).
+        const cur = products.find((p) => p.id === (req.payload?.productId || req.targetId));
+        const asked = req.payload?.product as Product | undefined;
+        if (!cur || !asked) {
+          showToast('This product no longer exists, so the photo request could not be applied.');
+          return;
+        }
+        const merged: Product = {
+          ...cur,
+          description: asked.description,
+          fabricDetails: asked.fabricDetails,
+          image: asked.image,
+          images: asked.images,
+          variants: asked.variants.map((v) => {
+            const match = cur.variants.find((ev) => ev.id === v.id || (ev.size === v.size && ev.colorName === v.colorName));
+            return match ? { ...v, quantity: match.quantity, minThreshold: match.minThreshold } : { ...v, quantity: 0 };
+          }),
+          updatedAt: new Date().toISOString(),
+        };
+        merged.totalQuantity = merged.variants.reduce((sum, v) => sum + (v.quantity || 0), 0);
+        void handleSaveProduct(merged);
+        break;
+      }
       case 'public_sale_item':
         if (req.payload?.productId) {
           const pid = String(req.payload.productId);
@@ -4606,7 +4656,8 @@ export default function App() {
     if (
       !currentUser ||
       (!isFullAccessAdmin(currentUser, users) &&
-        !canUserManageTeamScope(currentUser, req.teamScope, users))
+        !canUserManageTeamScope(currentUser, req.teamScope, users) &&
+        !(req.entityType === 'product_media' && canDirectEditProductMedia(currentUser, users)))
     ) {
       showToast('Only an Admin of this team or Full-Access Admin can reject requests.');
       return;
@@ -4868,6 +4919,7 @@ export default function App() {
         pendingPublicBookingReqCount={pendingPublicBookingReqCount}
         pendingClientBookingReqCount={pendingClientBookingReqCount}
         approvalsTab={approvalsTab}
+        onProfileUpdated={(patch) => setCurrentUser((u) => (u ? { ...u, ...Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== undefined || k === 'avatarUrl')) } : u))}
       />
 
       {/* Main View Area */}
@@ -5504,6 +5556,21 @@ export default function App() {
 
         {/* VIEW 4: AUDIT LOG */}
         {effectiveView === 'audit-log' && canUserAccessView(currentUser, 'audit-log', users) && (
+          <div className="space-y-6">
+          {/* Photo requests from Inventory / Marketing staff: full admin, Inventory admin, Marketing admin approve */}
+          {currentUser && canDirectEditProductMedia(currentUser, users) && (
+            <TeamRequestsPanel
+              currentUser={currentUser}
+              users={users}
+              teamScopes={['inventory', 'marketing']}
+              entityTypes={['product_media']}
+              requests={teamChangeRequests}
+              onApproveRequest={handleApproveTeamRequest}
+              onRejectRequest={handleRejectTeamRequest}
+              title="Product photo requests"
+            />
+          )}
+          {(isFullAccessAdmin(currentUser, users) || getUserAssignedTeams(currentUser).includes('inventory')) && (
           <AuditLogView
             logs={auditLogs}
             products={products}
@@ -5515,6 +5582,8 @@ export default function App() {
             }}
             onViewBooking={handleOpenBookingDetails}
           />
+          )}
+          </div>
         )}
 
         {shortageToStart && (
@@ -6002,6 +6071,7 @@ export default function App() {
           availableFolders={allFolderPaths}
           editScope={productToEdit ? (productEditScope || (canFullEditProduct ? 'full' : 'marketing')) : 'full'}
           productToEdit={productToEdit}
+          requestMode={canRequestProductMedia(currentUser, users)}
           onClose={() => {
             setShowAddModal(false);
             setProductToEdit(undefined);

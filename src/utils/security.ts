@@ -243,6 +243,7 @@ export function getAllowedViewsForUser(user?: User | null, allUsers?: User[]): S
         allowed.add('calendar');
         allowed.add('board');
         allowed.add('marketing');
+        if (isAdmin) allowed.add('audit-log'); // Marketing admin sees only the "Product photo requests" part of Stock Audit (the log itself stays inventory admin + full admin in the database)
         break;
       case 'budgeting':
         allowed.add('sourcing'); // view only (see isSourcingViewOnly); database already allows reading only
@@ -292,12 +293,27 @@ export function canFullEditProducts(user?: User | null, allUsers?: User[]): bool
 }
 
 /**
- * Who sees the add/edit photo buttons: the same people the database lets change a product image:
- * full admin, Inventory admin, and Marketing (admin and staff). Every other admin does not.
+ * Photos: full admin, Inventory admin and Marketing admin change a product photo directly.
+ * They are also the people who approve photo requests (either team's admin can approve either team's requests).
  */
-export function canEditProductMediaAndColors(user?: User | null, allUsers?: User[]): boolean {
+export function canDirectEditProductMedia(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user)) return false;
-  return canFullEditProducts(user, allUsers) || isUserMarketingMember(user);
+  if (isFullAccessAdmin(user, allUsers)) return true;
+  if (!isUserAdmin(user)) return false;
+  const teams = getUserAssignedTeams(user);
+  return teams.includes('inventory') || teams.includes('marketing');
+}
+
+/** Inventory staff and Marketing staff cannot change a photo themselves; they send a request. */
+export function canRequestProductMedia(user?: User | null, allUsers?: User[]): boolean {
+  if (!user || isUserLeader(user) || canDirectEditProductMedia(user, allUsers)) return false;
+  const teams = getUserAssignedTeams(user);
+  return teams.includes('inventory') || teams.includes('marketing');
+}
+
+/** Who sees the photo edit button (directly or as a request). Every other role does not. */
+export function canEditProductMediaAndColors(user?: User | null, allUsers?: User[]): boolean {
+  return canDirectEditProductMedia(user, allUsers) || canRequestProductMedia(user, allUsers);
 }
 
 export function getCalendarItemTeams(

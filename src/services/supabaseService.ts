@@ -902,6 +902,7 @@ export async function fetchUsersFromDb(): Promise<User[]> {
       requestedRole: normalizedReqRole,
       employeeId: u.employee_id || undefined,
       avatarColor: u.avatar_color || undefined,
+      avatarUrl: u.avatar_url || undefined,
       assignedTeams: (teamsByUser[u.id]
         ? Array.from(new Set(teamsByUser[u.id].map((t) => t.team_id)))
         : parseStringArray(u.assigned_teams)) as StoreTeamId[] | undefined,
@@ -919,10 +920,16 @@ export async function fetchUsersFromDb(): Promise<User[]> {
 export async function updateUserContactInDb(
   userId: string,
   username?: string,
-  phone?: string
-): Promise<{ ok: boolean; error?: string; username?: string; phone?: string }> {
+  phone?: string,
+  email?: string
+): Promise<{ ok: boolean; error?: string; username?: string; phone?: string; email?: string }> {
   const cleanUsername = normalizeUsername(username) || null;
   const cleanPhone = normalizePhoneNumber(phone) || null;
+  // Email: only set when given (adding it later for an account that had none). Never cleared here.
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: 'Please enter a valid email address.' };
+  }
 
   try {
     const { error } = await supabase
@@ -930,6 +937,7 @@ export async function updateUserContactInDb(
       .update({
         username: cleanUsername,
         phone: cleanPhone,
+        ...(cleanEmail ? { email: cleanEmail } : {}),
       })
       .eq('id', userId);
 
@@ -939,6 +947,9 @@ export async function updateUserContactInDb(
       }
       if (error.message?.includes('profiles_phone_unique_idx')) {
         return { ok: false, error: 'This phone number is already assigned to another account.' };
+      }
+      if (error.message?.includes('profiles_email_key')) {
+        return { ok: false, error: 'This email is already assigned to another account.' };
       }
       if (error.code === 'PGRST204' || error.code === '42703') {
         return {
@@ -953,6 +964,7 @@ export async function updateUserContactInDb(
       ok: true,
       username: cleanUsername || undefined,
       phone: cleanPhone || undefined,
+      email: cleanEmail || undefined,
     };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Sync error' };

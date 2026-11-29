@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User } from '../types/inventory';
-import { LogOut, Bell, Users, CheckSquare, Package, PlusCircle, History, CalendarCheck, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2 } from 'lucide-react';
+import { LogOut, Bell, Users, CheckSquare, Package, PlusCircle, History, CalendarCheck, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2, UserCog } from 'lucide-react';
 import {
   isUserAdmin,
   isUserLeader,
@@ -10,6 +10,7 @@ import {
 } from '../utils/security';
 import { STORE_TEAMS } from './CalendarView';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { MyContactModal } from './MyContactModal';
 import {
   getNotificationPermissionState,
   requestNotificationPermission,
@@ -31,10 +32,12 @@ interface HeaderProps {
   pendingShortageCount?: number;
   approvalsTab?: 'stock' | 'staff';
   users?: User[];
+  onProfileUpdated?: (patch: { email?: string; phone?: string; username?: string; avatarUrl?: string }) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentUser,
+  onProfileUpdated,
   activeView,
   onNavigate,
   onLogout,
@@ -56,6 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
   const teamScopeKey = userTeams.join(',');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isMyContactOpen, setIsMyContactOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const [canSlideLeft, setCanSlideLeft] = useState(false);
@@ -406,13 +410,13 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setIsProfileOpen((prev) => !prev)}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-sm font-black text-white shrink-0 shadow-sm transition-transform active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 hover:opacity-95 cursor-pointer select-none"
+                className="w-9 h-9 sm:w-10 sm:h-10 overflow-hidden rounded-xl flex items-center justify-center text-sm font-black text-white shrink-0 shadow-sm transition-transform active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 hover:opacity-95 cursor-pointer select-none"
                 style={{ backgroundColor: currentUser.avatarColor || (isAdmin ? '#d97706' : isLeader ? '#059669' : '#0284c7') }}
                 title={`${currentUser.name} - Click for profile & navigation`}
                 aria-label="User account menu"
                 aria-expanded={isProfileOpen}
               >
-                {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U')}
               </button>
 
               {/* Popover Card */}
@@ -421,10 +425,10 @@ export const Header: React.FC<HeaderProps> = ({
                   {/* User Profile Header */}
                   <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
                     <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-black text-white shrink-0 shadow-sm"
+                      className="w-10 h-10 overflow-hidden rounded-xl flex items-center justify-center text-base font-black text-white shrink-0 shadow-sm"
                       style={{ backgroundColor: currentUser.avatarColor || (isAdmin ? '#d97706' : isLeader ? '#059669' : '#0284c7') }}
                     >
-                      {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                      {currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" /> : (currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U')}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-black text-slate-900 truncate">
@@ -755,6 +759,21 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </div>
 
+                  {/* My email & phone */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileOpen(false);
+                        setIsMyContactOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <UserCog className="w-3.5 h-3.5 text-amber-600" />
+                      <span>My profile (photo, username, email, phone)</span>
+                    </button>
+                  </div>
+
                   {/* Change Password */}
                   <div className="pt-2 border-t border-slate-100">
                     <button
@@ -790,6 +809,14 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+      {isMyContactOpen && (
+        <MyContactModal
+          isOpen
+          currentUser={currentUser}
+          onClose={() => setIsMyContactOpen(false)}
+          onSaved={(patch) => onProfileUpdated?.(patch)}
+        />
+      )}
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         currentUser={currentUser}

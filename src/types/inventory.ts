@@ -12,6 +12,7 @@ export interface User {
   requestedRole?: Role;
   employeeId?: string;
   avatarColor?: string;
+  avatarUrl?: string;
   assignedTeams?: StoreTeamId[];
   /** Teams where this person is team_admin (from user_teams). Staff teams are the rest of assignedTeams. */
   adminTeams?: StoreTeamId[];
@@ -516,7 +517,8 @@ export type TeamRequestEntityType =
   | 'budget_expense'
   | 'budget_settings'
   | 'budget_price'
-  | 'category';
+  | 'category'
+  | 'product_media';
 
 export interface TeamChangeRequest {
   id: string;
