@@ -4927,19 +4927,6 @@ export default function App() {
         {/* VIEW 1: CATALOG & INVENTORY */}
         {effectiveView === 'inventory' && (
           <div className="space-y-6">
-            {/* Photo requests from Inventory / Marketing staff (approved by Inventory admin, Marketing admin or full admin) */}
-            {!isLeader && currentUser && (
-              <TeamRequestsPanel
-                currentUser={currentUser}
-                users={users}
-                teamScopes={['inventory', 'marketing']}
-                entityTypes={['product_media']}
-                requests={teamChangeRequests}
-                onApproveRequest={handleApproveTeamRequest}
-                onRejectRequest={handleRejectTeamRequest}
-                title="Product photo requests"
-              />
-            )}
             {/* KPI Metric Strip in Clean Light Mode (hidden for Scout Leader) */}
             {!isLeader && (
             <div className={`grid grid-cols-2 ${showQueueKpiCard ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3`}>
@@ -5569,6 +5556,21 @@ export default function App() {
 
         {/* VIEW 4: AUDIT LOG */}
         {effectiveView === 'audit-log' && canUserAccessView(currentUser, 'audit-log', users) && (
+          <div className="space-y-6">
+          {/* Photo requests from Inventory / Marketing staff: full admin, Inventory admin, Marketing admin approve */}
+          {currentUser && canDirectEditProductMedia(currentUser, users) && (
+            <TeamRequestsPanel
+              currentUser={currentUser}
+              users={users}
+              teamScopes={['inventory', 'marketing']}
+              entityTypes={['product_media']}
+              requests={teamChangeRequests}
+              onApproveRequest={handleApproveTeamRequest}
+              onRejectRequest={handleRejectTeamRequest}
+              title="Product photo requests"
+            />
+          )}
+          {(isFullAccessAdmin(currentUser, users) || getUserAssignedTeams(currentUser).includes('inventory')) && (
           <AuditLogView
             logs={auditLogs}
             products={products}
@@ -5580,6 +5582,8 @@ export default function App() {
             }}
             onViewBooking={handleOpenBookingDetails}
           />
+          )}
+          </div>
         )}
 
         {shortageToStart && (
