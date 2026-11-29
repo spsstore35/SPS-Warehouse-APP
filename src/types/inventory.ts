@@ -516,7 +516,8 @@ export type TeamRequestEntityType =
   | 'budget_expense'
   | 'budget_settings'
   | 'budget_price'
-  | 'category';
+  | 'category'
+  | 'product_media';
 
 export interface TeamChangeRequest {
   id: string;
