@@ -309,6 +309,13 @@ export function canDirectEditProductMedia(user?: User | null, allUsers?: User[])
   return isAdminOfTeam(user, 'inventory') || isAdminOfTeam(user, 'marketing');
 }
 
+/** Export CSV of the catalog (it includes stock counts): full admin and everyone in the Inventory team (staff and admins). */
+export function canExportCatalogCsv(user?: User | null, allUsers?: User[]): boolean {
+  if (!user || isUserLeader(user)) return false;
+  if (isFullAccessAdmin(user, allUsers)) return true;
+  return getUserAssignedTeams(user).includes('inventory');
+}
+
 /** Inventory staff and Marketing staff cannot change a photo themselves; they send a request. */
 export function canRequestProductMedia(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user) || canDirectEditProductMedia(user, allUsers)) return false;

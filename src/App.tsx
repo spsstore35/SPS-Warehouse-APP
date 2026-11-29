@@ -45,6 +45,7 @@ import {
   isUserMarketingMember,
   canEditProductMediaAndColors,
   canFullEditProducts,
+  canExportCatalogCsv,
   getUserAssignedTeams,
   canDirectEditProductMedia,
   canRequestProductMedia,
@@ -2601,6 +2602,7 @@ export default function App() {
 
   // Export Full Inventory Catalog (All Items & Variants) to CSV
   const handleExportCatalogCsv = () => {
+    if (!canExportCatalogCsv(currentUser, users)) return;
     const csvEscape = (val: unknown): string => {
       const s = val === undefined || val === null ? '' : String(val);
       return `"${s.replace(/"/g, '""')}"`;
@@ -5077,7 +5079,7 @@ export default function App() {
 
               {/* Action buttons */}
               <div className="flex flex-wrap items-center gap-2">
-                {!isLeader && (
+                {canExportCatalogCsv(currentUser, users) && (
                   <button
                     type="button"
                     onClick={handleExportCatalogCsv}
