@@ -1,3 +1,5 @@
+import { PhoneField } from './PhoneField';
+import { DEFAULT_PHONE_COUNTRY, splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 import { batchLabel } from '../utils/sourcing';
 import React, { useEffect, useState } from 'react';
 import {
@@ -51,6 +53,7 @@ export const GlobalVendorModal: React.FC<GlobalVendorModalProps> = ({
   const [mapsUrl, setMapsUrl] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [tags, setTags] = useState<VendorBehaviorTag[]>([]);
   const [generalNotes, setGeneralNotes] = useState('');
   const [error, setError] = useState('');
@@ -62,7 +65,11 @@ export const GlobalVendorModal: React.FC<GlobalVendorModalProps> = ({
       setLocation(initialVendor.location || '');
       setMapsUrl(initialVendor.mapsUrl || '');
       setContactPerson(initialVendor.contactPerson || '');
-      setPhone(initialVendor.phone || '');
+      {
+        const sp = splitStoredPhone(initialVendor.phone);
+        setPhoneCountry(sp.country);
+        setPhone(sp.national);
+      }
       setTags(initialVendor.tags || []);
       setGeneralNotes(initialVendor.generalNotes || '');
     } else {
@@ -71,6 +78,7 @@ export const GlobalVendorModal: React.FC<GlobalVendorModalProps> = ({
       setMapsUrl('');
       setContactPerson('');
       setPhone('');
+      setPhoneCountry(DEFAULT_PHONE_COUNTRY);
       setTags(['regular', 'negotiable', 'on_time', 'easy_smooth']);
       setGeneralNotes('');
     }
@@ -91,13 +99,27 @@ export const GlobalVendorModal: React.FC<GlobalVendorModalProps> = ({
       setError('Vendor / Factory Name is required.');
       return;
     }
+    let savedPhone: string | undefined = phone.trim() || undefined;
+    if (phone.trim()) {
+      const orig = splitStoredPhone(initialVendor?.phone);
+      if (orig.country === phoneCountry && orig.national === phone) {
+        savedPhone = initialVendor?.phone;
+      } else {
+        const phoneCheck = validatePhone(phoneCountry, phone);
+        if (!phoneCheck.ok) {
+          setError(phoneCheck.error);
+          return;
+        }
+        savedPhone = phoneCheck.value;
+      }
+    }
     const vendor: Vendor = {
       id: initialVendor?.id || `vnd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim(),
       location: location.trim(),
       mapsUrl: mapsUrl.trim() || undefined,
       contactPerson: contactPerson.trim() || undefined,
-      phone: phone.trim() || undefined,
+      phone: savedPhone,
       tags,
       generalNotes: generalNotes.trim() || undefined,
       createdAt: initialVendor?.createdAt || new Date().toISOString(),
@@ -161,13 +183,16 @@ export const GlobalVendorModal: React.FC<GlobalVendorModalProps> = ({
                 Phone / WhatsApp Number
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 01012345678"
-                  className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:border-slate-900"
+                <PhoneField
+                  country={phoneCountry}
+                  national={phone}
+                  onChange={(c, n) => {
+                    setPhoneCountry(c);
+                    setPhone(n);
+                  }}
+                  className="pl-0"
+                  selectClassName="py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                  inputClassName="py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>

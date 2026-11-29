@@ -43,6 +43,7 @@ import {
   isUserLeader,
   isUserMarketingMember,
   canEditProductMediaAndColors,
+  canFullEditProducts,
   canUserAccessView,
   canUserEditBookings,
   canUserManageOrders,
@@ -4831,7 +4832,8 @@ export default function App() {
 
   const isAdmin = isUserAdmin(currentUser);
   const isLeader = isUserLeader(currentUser);
-  const canEditProductMedia = canEditProductMediaAndColors(currentUser);
+  const canEditProductMedia = canEditProductMediaAndColors(currentUser, users);
+  const canFullEditProduct = canFullEditProducts(currentUser, users);
   const resolvedActiveView =
     activeView === 'approvals'
       ? approvalsTab === 'staff'
@@ -5404,9 +5406,9 @@ export default function App() {
                         setAdjustmentTarget({ product: p, variant });
                       }}
                       onEditProduct={(p) => {
-                        if (isLeader || (!isAdmin && !canEditProductMedia)) return;
+                        if (isLeader || !canEditProductMedia) return;
                         setProductToEdit(p);
-                        setProductEditScope(isAdmin ? 'full' : 'marketing');
+                        setProductEditScope(canFullEditProduct ? 'full' : 'marketing');
                         setShowAddModal(true);
                       }}
                       onDeleteProduct={(p) => {
@@ -5879,7 +5881,7 @@ export default function App() {
             onEditProductMedia={(p) => {
               if (!canEditProductMedia) return;
               setProductToEdit(p);
-              setProductEditScope(isAdmin ? 'full' : 'marketing');
+              setProductEditScope(canFullEditProduct ? 'full' : 'marketing');
               setShowAddModal(true);
             }}
             onOpenCalendar={() => handleNavigate('calendar')}
@@ -5968,10 +5970,10 @@ export default function App() {
           onDeleteProduct={handleDeleteProduct}
           onDeleteVariant={handleDeleteVariant}
           onEditProduct={(p) => {
-            if (!isAdmin && !canEditProductMedia) return;
+            if (!canEditProductMedia) return;
             setDetailProduct(null);
             setProductToEdit(p);
-            setProductEditScope(isAdmin ? 'full' : 'marketing');
+            setProductEditScope(canFullEditProduct ? 'full' : 'marketing');
             setShowAddModal(true);
           }}
           onApproveProduct={handleApproveProduct}
@@ -5998,7 +6000,7 @@ export default function App() {
           currentUser={currentUser}
           categories={categories}
           availableFolders={allFolderPaths}
-          editScope={productToEdit ? (productEditScope || (isAdmin ? 'full' : 'marketing')) : 'full'}
+          editScope={productToEdit ? (productEditScope || (canFullEditProduct ? 'full' : 'marketing')) : 'full'}
           productToEdit={productToEdit}
           onClose={() => {
             setShowAddModal(false);

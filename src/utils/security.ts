@@ -233,6 +233,7 @@ export function getAllowedViewsForUser(user?: User | null, allUsers?: User[]): S
         allowed.add('board');
         allowed.add('stock-approvals');
         allowed.add('add-product');
+        if (isAdmin) allowed.add('audit-log'); // Stock Audit: inventory admin and full admin only (the database says the same)
         break;
       case 'calendar':
         allowed.add('calendar');
@@ -283,9 +284,20 @@ export function isUserMarketingMember(
   return getUserAssignedTeams(user).includes('marketing');
 }
 
-export function canEditProductMediaAndColors(user?: User | null): boolean {
+/** Full admin, or the admin of the Inventory team (the database lets them change every product field). */
+export function canFullEditProducts(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user)) return false;
-  return isUserAdmin(user) || isUserMarketingMember(user);
+  if (isFullAccessAdmin(user, allUsers)) return true;
+  return isUserAdmin(user) && getUserAssignedTeams(user).includes('inventory');
+}
+
+/**
+ * Who sees the add/edit photo buttons: the same people the database lets change a product image:
+ * full admin, Inventory admin, and Marketing (admin and staff). Every other admin does not.
+ */
+export function canEditProductMediaAndColors(user?: User | null, allUsers?: User[]): boolean {
+  if (!user || isUserLeader(user)) return false;
+  return canFullEditProducts(user, allUsers) || isUserMarketingMember(user);
 }
 
 export function getCalendarItemTeams(

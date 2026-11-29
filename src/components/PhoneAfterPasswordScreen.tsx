@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../services/supabaseClient';
-import { normalizePhoneNumber } from '../utils/security';
+import { PhoneField } from './PhoneField';
+import { DEFAULT_PHONE_COUNTRY, validatePhone } from '../utils/phoneCountries';
 
 interface Props {
   userId: string;
@@ -10,15 +11,9 @@ interface Props {
   onLogout: () => void;
 }
 
-/** Egypt mobile: 01[0125] + 8 digits (also accepts +20 / 0020 / 20 in front). */
-export function normalizeEgyptMobile(raw: string): string | null {
-  const n = normalizePhoneNumber(raw).replace(/^\+/, '');
-  const m = n.startsWith('20') && n.length === 12 ? '0' + n.slice(2) : n;
-  return /^01[0125][0-9]{8}$/.test(m) ? m : null;
-}
-
 /** Step after the first password change: ask for a phone number so phone login works later. */
 export const PhoneAfterPasswordScreen: React.FC<Props> = ({ userId, name, username, onSaved, onLogout }) => {
+  const [country, setCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -27,8 +22,9 @@ export const PhoneAfterPasswordScreen: React.FC<Props> = ({ userId, name, userna
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    const clean = normalizeEgyptMobile(phone);
-    if (!clean) return setErr('Enter a mobile number like 01012345678.');
+    const check = validatePhone(country, phone);
+    if (!check.ok) return setErr(check.error);
+    const clean = check.value;
     setBusy(true);
     const { error } = await supabase.from('profiles').update({ phone: clean }).eq('id', userId);
     if (error) {
@@ -77,14 +73,13 @@ export const PhoneAfterPasswordScreen: React.FC<Props> = ({ userId, name, userna
         <p className="text-sm text-slate-600 text-center">
           {name}, please enter your mobile number. You will be able to log in with it later.
         </p>
-        <input
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="01012345678"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+        <PhoneField
+          country={country}
+          national={phone}
+          onChange={(c, n) => {
+            setCountry(c);
+            setPhone(n);
+          }}
         />
         {err && <p className="text-sm text-red-600">{err}</p>}
         <button

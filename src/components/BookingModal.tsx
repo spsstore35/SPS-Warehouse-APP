@@ -1,3 +1,5 @@
+import { PhoneField } from './PhoneField';
+import { splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 import { getAssignableMembers } from '../utils/security';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
@@ -155,9 +157,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const f = bookingToEdit?.assignedFare2 || bookingToEdit?.troopGroup || '';
     return fare2Leaders[f]?.userName || '';
   });
-  const [clientPhone, setClientPhone] = useState(
-    bookingToEdit?.clientPhone && bookingToEdit.clientPhone !== 'N/A' ? bookingToEdit.clientPhone : ''
-  );
+  const initialPhone = splitStoredPhone(bookingToEdit?.clientPhone);
+  const [phoneCountry, setPhoneCountry] = useState(initialPhone.country);
+  const [clientPhone, setClientPhone] = useState(initialPhone.national);
   const [notes, setNotes] = useState(bookingToEdit?.notes || '');
   const [discount, setDiscount] = useState<number | ''>(
     bookingToEdit && bookingToEdit.discount > 0 ? bookingToEdit.discount : ''
@@ -524,8 +526,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setFormError('Please enter client or organization name.');
       return;
     }
-    if (clientPhone.replace(/\D/g, '').length < 8) {
-      setFormError('Please enter the customer phone number (needed to contact them).');
+    const phoneCheck = validatePhone(phoneCountry, clientPhone);
+    if (!phoneCheck.ok) {
+      setFormError(phoneCheck.error);
       return;
     }
     if (!troopGroup.trim() && (!isEditMode || Boolean(bookingToEdit?.troopGroup))) {
@@ -553,7 +556,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         assignedFare2: resolvedFare2,
         assignedToId: finalAssignedToId,
         assignedToName: finalAssignedToName,
-        clientPhone: clientPhone.trim() || 'N/A',
+        clientPhone: phoneCheck.value,
         notes: notes.trim(),
         items,
         subtotal,
@@ -586,7 +589,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       assignedFare2: resolvedFare2,
       assignedToId: finalAssignedToId,
       assignedToName: finalAssignedToName,
-      clientPhone: clientPhone.trim() || 'N/A',
+      clientPhone: phoneCheck.value,
       notes: notes.trim(),
       items,
       subtotal,
@@ -993,14 +996,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   Phone Number <span className="text-rose-600">*</span>
                 </label>
                 <div className="relative">
-                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
+                  <PhoneField
+                    country={phoneCountry}
+                    national={clientPhone}
+                    onChange={(c, n) => {
+                      setPhoneCountry(c);
+                      setClientPhone(n);
+                    }}
                     required
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="e.g. 012 3456 7890"
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
+                    className="pl-0"
+                    selectClassName="rounded-xl border border-slate-300 bg-white text-xs font-medium px-2 py-2.5"
+                    inputClassName="rounded-xl border border-slate-300 bg-white text-xs font-medium px-3 py-2.5"
                   />
                 </div>
               </div>
