@@ -284,30 +284,32 @@ export const PublicOrderPage: React.FC = () => {
   }
 
   return (
-    <div dir={rootDir} className="min-h-screen bg-[#FBF8EE] pb-28 text-slate-900">
+    <div dir={rootDir} className="min-h-screen bg-[#FBF8EE] pb-28 lg:pb-10 text-slate-900">
       {light && <Lightbox images={light.images} start={light.start} title={light.title} closeLabel={t('close')} onClose={() => setLight(null)} />}
-      <div className="text-white px-4 pt-4 pb-9" style={{ background: OLIVE }}>
-        <div className="max-w-xl mx-auto">
+      <div className="text-white px-4 md:px-8 pt-4 md:pt-6 pb-9 md:pb-12" style={{ background: OLIVE }}>
+        <div className="max-w-xl md:max-w-3xl lg:max-w-6xl mx-auto">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <img src="/sps-logo.png?v=4" alt="SPS" className="w-16 h-16 rounded-2xl bg-white p-1.5 object-contain shrink-0" />
-              <div className="text-2xl sm:text-3xl font-black truncate">{t('brand')}</div>
+              <img src="/sps-logo.png?v=4" alt="SPS" className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white p-1.5 object-contain shrink-0" />
+              <div className="text-2xl sm:text-3xl md:text-4xl font-black truncate">{t('brand')}</div>
             </div>
             {LangBtn}
           </div>
-          <div className="text-sm mt-3" style={{ color: '#F7E7B0' }}>{t('sub')}</div>
+          <div className="text-sm md:text-base mt-3" style={{ color: '#F7E7B0' }}>{t('sub')}</div>
         </div>
-        <div className="h-1 mt-4 rounded-full max-w-xl mx-auto" style={{ background: GOLD }} />
+        <div className="h-1 mt-4 rounded-full max-w-xl md:max-w-3xl lg:max-w-6xl mx-auto" style={{ background: GOLD }} />
       </div>
-      <div className="max-w-xl mx-auto p-3 sm:p-4 space-y-4 -mt-4">
+      <div className="max-w-xl md:max-w-3xl lg:max-w-6xl mx-auto p-3 sm:p-4 md:p-6 space-y-4 -mt-4 md:-mt-6">
         {loadErr && <div className="rounded-2xl bg-red-50 border border-red-200 text-red-800 p-4 text-sm">{t('loadErr')}</div>}
         {!items && !loadErr && <div className="rounded-2xl bg-white p-6 text-center text-slate-500">{t('loading')}</div>}
         {items && !open && <div className="rounded-2xl bg-white border border-slate-200 p-6 text-center font-bold">{t('closed')}</div>}
         {items && open && items.length === 0 && <div className="rounded-2xl bg-white border border-slate-200 p-6 text-center font-bold">{t('none')}</div>}
 
         {items && open && items.length > 0 && (
-          <>
+          <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 lg:items-start">
+            <div className="space-y-4">
             <Step n={1} title={t('s1')}>
+              <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-3">
               <input className={box} placeholder={t('name')} value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} />
               <PhoneField country={phoneCountry} national={phone} onChange={(c, n) => { setPhoneCountry(c); setPhone(n); }} selectClassName={box.replace('w-full', 'w-auto px-2 text-sm')} inputClassName={box} />
               <div className="grid grid-cols-2 gap-2">
@@ -318,18 +320,19 @@ export const PublicOrderPage: React.FC = () => {
                 ))}
               </div>
               <input className={box} placeholder={t('team')} value={team} maxLength={60} onChange={(e) => setTeam(e.target.value)} />
+              </div>
               <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)}
                 style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }} name="website" />
             </Step>
 
             <Step n={2} title={t('s2')}>
-              <div className="space-y-4">
+              <div className="space-y-4 md:space-y-0 md:grid md:grid-cols-2 md:gap-4">
                 {items.map((it) => {
                   const n = itemQty(it);
                   const v = chosenVariant(it);
                   const q = v ? qtyOf(v.id) : 0;
                   return (
-                    <div key={it.id} className={`relative rounded-2xl border-2 p-3 transition-colors ${n > 0 ? 'bg-[#F4F7E8]' : 'border-slate-200 bg-white'}`} style={n > 0 ? { borderColor: OLIVE } : undefined}>
+                    <div key={it.id} className={`relative flex flex-col rounded-2xl border-2 p-3 transition-colors ${n > 0 ? 'bg-[#F4F7E8]' : 'border-slate-200 bg-white'}`} style={n > 0 ? { borderColor: OLIVE } : undefined}>
                       {n > 0 && <div className="absolute -top-2.5 end-3 text-white text-xs font-black rounded-full px-3 py-1 shadow" style={{ background: OLIVE }}>✓ x{n} {t('addedTag')}</div>}
                       <div className="flex gap-3">
                         <button type="button" className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-xl overflow-hidden bg-slate-100 shrink-0"
@@ -366,7 +369,7 @@ export const PublicOrderPage: React.FC = () => {
                           </div>
                         </div>
                       )}
-                      <div className="mt-3">
+                      <div className="mt-auto pt-3">
                         {!v ? (
                           <div className="text-sm text-slate-500 text-center py-2">{t('chooseFirst')}</div>
                         ) : q === 0 ? (
@@ -384,8 +387,9 @@ export const PublicOrderPage: React.FC = () => {
                 })}
               </div>
             </Step>
+            </div>
 
-            <div ref={orderRef}>
+            <div ref={orderRef} className="lg:sticky lg:top-4">
               <Step n={3} title={t('s3')}>
                 {cart.length === 0 && <div className="text-sm text-slate-500">{t('empty')}</div>}
                 {cart.map((l) => (
@@ -444,13 +448,13 @@ export const PublicOrderPage: React.FC = () => {
                 <div className="text-xs text-slate-500 text-center">{t('note')}</div>
               </Step>
             </div>
-          </>
+          </div>
         )}
       </div>
 
       {items && open && count > 0 && (
-        <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg p-3">
-          <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
+        <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg p-3 lg:hidden">
+          <div className="max-w-xl md:max-w-3xl mx-auto flex items-center justify-between gap-3">
             <div className="text-sm leading-tight"><b>{count}</b> {count > 1 ? t('itemsN') : t('items1')} · <b>{money(total)}</b></div>
             <button type="button" onClick={() => orderRef.current?.scrollIntoView({ behavior: 'smooth' })} className="px-5 py-2.5 rounded-xl text-white font-black" style={{ background: OLIVE }}>{t('review')} ↓</button>
           </div>
