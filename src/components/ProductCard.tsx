@@ -358,15 +358,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             {/* Bottom Row: Actions */}
             {isAdmin ? (
               <div className="flex items-center gap-1.5 w-full">
-                <button
-                  type="button"
-                  onClick={() => onEditProduct ? onEditProduct(product) : onOpenDetails(product)}
-                  className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-98 text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[42px]"
-                  title="Edit product"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Item</span>
-                </button>
+                {canEditMedia && (
+                  <button
+                    type="button"
+                    onClick={() => onEditProduct ? onEditProduct(product) : onOpenDetails(product)}
+                    className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-98 text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[42px]"
+                    title="Edit product"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Item</span>
+                  </button>
+                )}
 
                 {onDeleteProduct && (
                   <button

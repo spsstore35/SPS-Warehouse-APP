@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Captcha, captchaEnabled } from './Captcha';
+import { PhoneField } from './PhoneField';
+import { DEFAULT_PHONE_COUNTRY, validatePhone } from '../utils/phoneCountries';
 import { SUPABASE_CONFIG, SUPABASE_PUBLISHABLE_KEY } from '../services/supabaseClient';
 
 const ENDPOINT = `${SUPABASE_CONFIG.url}/functions/v1/public-order`;
@@ -157,6 +159,7 @@ export const PublicOrderPage: React.FC = () => {
   const [loadErr, setLoadErr] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [ashira, setAshira] = useState('');
   const [team, setTeam] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
@@ -204,7 +207,8 @@ export const PublicOrderPage: React.FC = () => {
   const submit = async () => {
     setErr('');
     if (name.trim().length < 2) return setErr(t('eName'));
-    if (phone.replace(/\D/g, '').length < 10) return setErr(t('ePhone'));
+    const phoneCheck = validatePhone(phoneCountry, phone);
+    if (!phoneCheck.ok) return setErr(phoneCheck.error || t('ePhone'));
     if (!ashira) return setErr(t('eAsh'));
     if (team.trim().length < 2) return setErr(t('eTeam'));
     if (cart.length === 0) return setErr(t('eCart'));
@@ -216,7 +220,7 @@ export const PublicOrderPage: React.FC = () => {
       if (!tokenRef.current) { setBusy(false); return setErr(t('eCaptcha')); }
     }
     const { ok, data } = await call({
-      action: 'submit', name, phone, ashira, team, website, payment: pay, captchaToken: tokenRef.current,
+      action: 'submit', name, phone: phoneCheck.value, ashira, team, website, payment: pay, captchaToken: tokenRef.current,
       items: cart.map((l) => ({ variant_id: l.variantId, quantity: l.qty })),
     });
     setBusy(false);
@@ -305,7 +309,7 @@ export const PublicOrderPage: React.FC = () => {
           <>
             <Step n={1} title={t('s1')}>
               <input className={box} placeholder={t('name')} value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} />
-              <input className={box} placeholder={t('phone')} inputMode="tel" autoComplete="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} />
+              <PhoneField country={phoneCountry} national={phone} onChange={(c, n) => { setPhoneCountry(c); setPhone(n); }} selectClassName={box.replace('w-full', 'w-auto px-2 text-sm')} inputClassName={box} />
               <div className="grid grid-cols-2 gap-2">
                 {[['3ashera 1', t('ash1')], ['3ashera 2', t('ash2')]].map(([v, l]) => (
                   <button key={v} type="button" onClick={() => setAshira(v)}

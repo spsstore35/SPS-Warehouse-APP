@@ -1,3 +1,5 @@
+import { PhoneField } from './PhoneField';
+import { DEFAULT_PHONE_COUNTRY, validatePhone } from '../utils/phoneCountries';
 import React, { useState } from 'react';
 import { User, Role } from '../types/inventory';
 import {
@@ -38,6 +40,7 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
   const [signUpName, setSignUpName] = useState('');
   const [signUpUsername, setSignUpUsername] = useState('');
   const [signUpPhone, setSignUpPhone] = useState('');
+  const [signUpPhoneCountry, setSignUpPhoneCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
@@ -102,7 +105,16 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
 
     const cleanEmail = signUpEmail.trim().toLowerCase();
     const cleanUserInput = signUpUsername.trim().replace(/^@+/, '');
-    const cleanPhoneInput = signUpPhone.trim();
+    let cleanPhoneInput = '';
+    if (signUpPhone.trim()) {
+      const phoneCheck = validatePhone(signUpPhoneCountry, signUpPhone);
+      if (!phoneCheck.ok) {
+        setSignUpError(phoneCheck.error);
+        setIsSubmitting(false);
+        return;
+      }
+      cleanPhoneInput = phoneCheck.value;
+    }
 
     if (!cleanEmail && !cleanUserInput && !cleanPhoneInput) {
       setSignUpError('Please enter at least one: Email, Username, or Phone Number.');
@@ -422,15 +434,15 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
                       Phone Number
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <Phone className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="tel"
-                        value={signUpPhone}
-                        onChange={(e) => setSignUpPhone(e.target.value)}
-                        placeholder="e.g. 01012345678"
-                        className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                      <PhoneField
+                        country={signUpPhoneCountry}
+                        national={signUpPhone}
+                        onChange={(c, n) => {
+                          setSignUpPhoneCountry(c);
+                          setSignUpPhone(n);
+                        }}
+                        selectClassName="py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                        inputClassName="py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
                       />
                     </div>
                   </div>

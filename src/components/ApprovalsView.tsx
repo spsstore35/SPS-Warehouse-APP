@@ -1,3 +1,5 @@
+import { PhoneField } from './PhoneField';
+import { DEFAULT_PHONE_COUNTRY, splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 import React, { useState } from 'react';
 import { AdjustmentRequest, User, Role, Product, StoreTeamId } from '../types/inventory';
 import { STORE_TEAMS } from './CalendarView';
@@ -128,6 +130,7 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
   const [newUserName, setNewUserName] = useState('');
   const [newUserUsername, setNewUserUsername] = useState('');
   const [newUserPhone, setNewUserPhone] = useState('');
+  const [newUserPhoneCountry, setNewUserPhoneCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState<Role>('worker');
@@ -170,7 +173,18 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
   };
   const [userToEditRole, setUserToEditRole] = useState<User | null>(null);
   const [editUsername, setEditUsername] = useState('');
-  const [editPhone, setEditPhone] = useState('');
+  const [editPhoneCountry, setEditPhoneCountry] = useState(DEFAULT_PHONE_COUNTRY);
+  const [editPhoneNat, setEditPhoneNat] = useState('');
+  const [editPhoneError, setEditPhoneError] = useState('');
+  // Same value as before when the box was not touched; otherwise the checked, normalized number.
+  const editPhone = (() => {
+    if (!userToEditRole) return '';
+    const orig = splitStoredPhone(userToEditRole.phone);
+    if (orig.country === editPhoneCountry && orig.national === editPhoneNat) return userToEditRole.phone || '';
+    if (!editPhoneNat.trim()) return '';
+    const chk = validatePhone(editPhoneCountry, editPhoneNat);
+    return chk.ok ? chk.value : editPhoneNat;
+  })();
   const [newSelectedRole, setNewSelectedRole] = useState<Role>('worker');
   const [newSelectedTeams, setNewSelectedTeams] = useState<StoreTeamId[]>([]);
   const [newSelectedFare2, setNewSelectedFare2] = useState<string[]>([]);
@@ -202,7 +216,10 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
     const resolvedFare2 = Array.isArray(user.assignedFare2) ? user.assignedFare2 : [];
     setUserToEditRole(user);
     setEditUsername(user.username || '');
-    setEditPhone(user.phone || '');
+    const sp = splitStoredPhone(user.phone);
+    setEditPhoneCountry(sp.country);
+    setEditPhoneNat(sp.national);
+    setEditPhoneError('');
     setNewSelectedRole(isFullAccessAdmin(user, users) ? 'full_admin' : normalizeRole(user.role));
     setNewSelectedTeams(resolvedTeams);
     setNewSelectedFare2(resolvedFare2);
@@ -1665,7 +1682,15 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                 }
                 const cleanEmailInput = newUserEmail.trim().toLowerCase();
                 const cleanUsernameInput = newUserUsername.trim().replace(/^@+/, '');
-                const cleanPhoneInput = newUserPhone.trim();
+                let cleanPhoneInput = '';
+                if (newUserPhone.trim()) {
+                  const phoneCheck = validatePhone(newUserPhoneCountry, newUserPhone);
+                  if (!phoneCheck.ok) {
+                    setCreateError(phoneCheck.error);
+                    return;
+                  }
+                  cleanPhoneInput = phoneCheck.value;
+                }
 
                 if (!cleanEmailInput && !cleanUsernameInput && !cleanPhoneInput) {
                   setCreateError('Please enter at least one: Email, Username, or Phone Number.');
@@ -1708,6 +1733,7 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                 setNewUserName('');
                 setNewUserUsername('');
                 setNewUserPhone('');
+                setNewUserPhoneCountry(DEFAULT_PHONE_COUNTRY);
                 setNewUserEmail('');
                 setNewUserPassword('');
                 setIsSubmittingNewUser(false);
@@ -1765,12 +1791,15 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                       <Phone className="w-4 h-4" />
                     </div>
-                    <input
-                      type="tel"
-                      value={newUserPhone}
-                      onChange={(e) => setNewUserPhone(e.target.value)}
-                      placeholder="e.g. 01012345678"
-                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                    <PhoneField
+                      country={newUserPhoneCountry}
+                      national={newUserPhone}
+                      onChange={(c, n) => {
+                        setNewUserPhoneCountry(c);
+                        setNewUserPhone(n);
+                      }}
+                      selectClassName="py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                      inputClassName="py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
                     />
                   </div>
                 </div>
@@ -2092,13 +2121,18 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                       <Phone className="w-3.5 h-3.5" />
                     </div>
-                    <input
-                      type="tel"
-                      value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value)}
-                      placeholder="e.g. 01012345678"
-                      className="w-full pl-8 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                    <PhoneField
+                      country={editPhoneCountry}
+                      national={editPhoneNat}
+                      onChange={(c, n) => {
+                        setEditPhoneCountry(c);
+                        setEditPhoneNat(n);
+                        setEditPhoneError('');
+                      }}
+                      selectClassName="py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                      inputClassName="py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
                     />
+                    {editPhoneError && <p className="text-xs text-rose-600 mt-1">{editPhoneError}</p>}
                   </div>
                 </div>
               </div>
@@ -2339,6 +2373,17 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                   disabled={isUpdatingRole}
                   onClick={() => {
                     if (!userToEditRole) return;
+                    {
+                      const origPhone = splitStoredPhone(userToEditRole.phone);
+                      const phoneUntouched = origPhone.country === editPhoneCountry && origPhone.national === editPhoneNat;
+                      if (!phoneUntouched && editPhoneNat.trim()) {
+                        const phoneCheck = validatePhone(editPhoneCountry, editPhoneNat);
+                        if (!phoneCheck.ok) {
+                          setEditPhoneError(phoneCheck.error);
+                          return;
+                        }
+                      }
+                    }
                     const effectiveRole = isEditingCurrentUser
                       ? newSelectedRole === 'full_admin' || newSelectedRole === 'admin'
                         ? newSelectedRole

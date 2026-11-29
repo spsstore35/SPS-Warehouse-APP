@@ -138,7 +138,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {(isAdmin || (!isLeader && canEditMedia)) && onEditProduct && (
+            {!isLeader && canEditMedia && onEditProduct && (
               <button
                 onClick={() => {
                   onClose();
