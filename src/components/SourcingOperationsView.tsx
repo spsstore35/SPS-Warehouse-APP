@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import { batchLabel } from '../utils/sourcing';
 import { batchActualDays } from '../utils/deliveryEstimate';
 import React, { useMemo, useState } from 'react';
@@ -141,6 +142,7 @@ export const SourcingOperationsView: React.FC<SourcingOperationsViewProps> = ({
   onCompleteBatchStockIn,
   onShowToast,
 }) => {
+  const canSeeStock = useCanSeeStock();
   // Direct edits (vendors, prices, stages, batches): purchases admin and full admin only (same as the database).
   // Everyone else sends a request that one of them approves.
   const isAdmin = canUserManageVendors(currentUser, users);
@@ -977,10 +979,12 @@ export const SourcingOperationsView: React.FC<SourcingOperationsViewProps> = ({
                         </h3>
 
                         <div className="flex items-center gap-2 text-xs text-slate-500 mt-1.5 flex-wrap">
+                          {canSeeStock && (<>
                           <span className="font-mono tabular-nums font-semibold text-slate-800">
                             {product.totalQuantity} pcs in stock
                           </span>
                           <span aria-hidden="true">·</span>
+                          </>)}
                           <span>
                             {linkedVendorCount} {linkedVendorCount === 1 ? 'vendor' : 'vendors'}
                           </span>
@@ -1075,10 +1079,12 @@ export const SourcingOperationsView: React.FC<SourcingOperationsViewProps> = ({
                     <span className="font-mono font-semibold text-slate-700">
                       {selectedProduct.sku}
                     </span>
+                    {canSeeStock && (<>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums font-bold text-slate-800">
                       {selectedProduct.totalQuantity} units in stock
                     </span>
+                    </>)}
                   </div>
                   <h2 className="text-lg font-bold text-slate-900 truncate">
                     {selectedProduct.name}
@@ -1563,7 +1569,7 @@ export const SourcingOperationsView: React.FC<SourcingOperationsViewProps> = ({
                           <div className="pt-2.5 border-t border-slate-100 space-y-1">
                             {isStockIn ? (
                               <div className="text-xs font-medium text-emerald-800">
-                                Final Gard · {selectedProduct.totalQuantity} units live
+                                Final Gard{canSeeStock ? ` · ${selectedProduct.totalQuantity} units live` : ''}
                               </div>
                             ) : primaryVendor ? (
                               <>

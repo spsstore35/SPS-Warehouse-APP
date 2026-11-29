@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import React, { useState } from 'react';
 import { Product, ProductVariant, Role } from '../types/inventory';
 import {
@@ -44,7 +45,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onApproveProduct,
 }) => {
   const isAdmin = userRole === 'admin' || userRole === 'full_admin';
-  const isLeader = userRole === 'leader';
+  // "Leader view" = prices only, no stock numbers. Also used for everyone who may not see stock.
+  const canSeeStock = useCanSeeStock();
+  const isLeader = userRole === 'leader' || !canSeeStock;
 
   // Images list
   const allImages = product.images && product.images.length > 0

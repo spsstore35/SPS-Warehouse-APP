@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Booking,
@@ -413,6 +414,7 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
   onUpdateProductPrice,
   onShowToast,
 }) => {
+  const canSeeStock = useCanSeeStock();
   const isAdmin = isUserAdmin(currentUser);
   const [activeTab, setActiveTab] = useState<BudgetingTab>('unit_pnl');
   const [searchQuery, setSearchQuery] = useState('');
@@ -740,7 +742,7 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
     productMetrics.rows.forEach((row) => {
       const bucketKey = classifyBuyingBucket(row.product.name, row.product.category);
       const b = buckets[bucketKey];
-      b.currentStock += row.product.totalQuantity;
+      if (canSeeStock) b.currentStock += row.product.totalQuantity;
       b.totalUnitsSold += row.unitsSold;
       b.itemCount += 1;
       if (row.unitCost > 0 || row.sellPrice > 0) {
@@ -779,8 +781,8 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
         k === 'tshirt' ? parsedBoltCost : Math.max(10, b.avgUnitCost);
       const batchUnits = k === 'tshirt' ? parsedShirtsPerBolt : 1;
       const estimatedProfitPerUnit = Math.max(0, b.avgSellPrice - b.avgUnitCost);
-      const coverageRatio = b.recentUnitsSold > 0 ? b.currentStock / Math.max(1, b.recentUnitsSold) : 99;
-      const lowStockBonus = b.currentStock <= 10 ? 25 : 0;
+      const coverageRatio = canSeeStock && b.recentUnitsSold > 0 ? b.currentStock / Math.max(1, b.recentUnitsSold) : 99;
+      const lowStockBonus = canSeeStock && b.currentStock <= 10 ? 25 : 0;
 
       // Priority score balances urgent deficits, recent order pull ("el regl"), and profit margin
       const score =
@@ -793,9 +795,9 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
         spendableLiquidity >= effectiveCost ? Math.floor(spendableLiquidity / effectiveCost) : 0;
       const affordableUnits = affordableCount * batchUnits;
       const verdict: 'Buy Priority' | 'Moderate / Optional' | 'Stock Adequate' =
-        b.pendingDeficit > 0 || (b.recentUnitsSold >= 8 && b.currentStock < b.recentUnitsSold * 2)
+        b.pendingDeficit > 0 || (canSeeStock && b.recentUnitsSold >= 8 && b.currentStock < b.recentUnitsSold * 2)
           ? 'Buy Priority'
-          : b.recentUnitsSold > 0 && b.currentStock < 20
+          : canSeeStock && b.recentUnitsSold > 0 && b.currentStock < 20
           ? 'Moderate / Optional'
           : 'Stock Adequate';
 
@@ -815,15 +817,15 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
 
     const sortedRecs = [...recommendations].sort((a, b) => b.score - a.score);
     const totalPendingDeficit = recommendations.reduce((s, r) => s + r.pendingDeficit, 0);
-    const totalWarehouseStock = activeProducts.reduce((s, p) => s + p.totalQuantity, 0);
+    const totalWarehouseStock = canSeeStock ? activeProducts.reduce((s, p) => s + p.totalQuantity, 0) : 0;
 
     const shouldHoldCash =
       spendableLiquidity < 1000 ||
-      (totalPendingDeficit === 0 && footfallTrend === 'slow' && totalWarehouseStock >= 50);
+      (canSeeStock && totalPendingDeficit === 0 && footfallTrend === 'slow' && totalWarehouseStock >= 50);
 
     const needMoreInventory =
       totalPendingDeficit > 0 ||
-      (footfallTrend === 'busy' && totalWarehouseStock < recentUnitsCount * 2.5);
+      (canSeeStock && footfallTrend === 'busy' && totalWarehouseStock < recentUnitsCount * 2.5);
 
     const topRec = sortedRecs[0];
     let headlineDecision = '';
@@ -857,6 +859,7 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
     spendableLiquidity,
     boltCostEstimate,
     shirtsPerBolt,
+    canSeeStock,
   ]);
 
   // Calendar-Connected Scout Season & Scout Fare2 Breakdown
@@ -1896,13 +1899,13 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
                     </div>
                     <div className="text-[11px] text-slate-500">Unfulfilled demand</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  {canSeeStock && (<div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="text-[11px] text-slate-500">Warehouse On-Hand</div>
                     <div className="text-base font-bold font-mono tabular-nums text-slate-900 mt-0.5">
                       {liquidityAdvisor.totalWarehouseStock} pcs
                     </div>
                     <div className="text-[11px] text-slate-500">Total active stock</div>
-                  </div>
+                  </div>)}
                 </div>
               </div>
 
@@ -1930,7 +1933,7 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
                     <div className="text-[11px] opacity-85 mt-0.5">
                       {liquidityAdvisor.needMoreInventory
                         ? `${liquidityAdvisor.totalPendingDeficit} shortage pieces across pending/preparing orders require restocking.`
-                        : `Warehouse holds ${liquidityAdvisor.totalWarehouseStock} units against ${liquidityAdvisor.recentUnitsCount} units moved in the last 14 days.`}
+                        : canSeeStock ? `Warehouse holds ${liquidityAdvisor.totalWarehouseStock} units against ${liquidityAdvisor.recentUnitsCount} units moved in the last 14 days.` : `${liquidityAdvisor.recentUnitsCount} units moved in the last 14 days. No open order shortages.`}
                     </div>
                   </div>
                 </div>
@@ -1975,10 +1978,10 @@ const BudgetingDashboardInner: React.FC<BudgetingViewProps> = ({
                     <p className="text-xs text-slate-500">{rec.sublabel}</p>
 
                     <div className="space-y-1.5 pt-2 border-t border-slate-100 text-xs">
-                      <div className="flex justify-between">
+                      {canSeeStock && (<div className="flex justify-between">
                         <span className="text-slate-500">Current Stock:</span>
                         <span className="font-mono font-bold text-slate-900">{rec.currentStock} pcs</span>
-                      </div>
+                      </div>)}
                       <div className="flex justify-between">
                         <span className="text-slate-500">Open Order Deficit:</span>
                         <span

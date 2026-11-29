@@ -515,3 +515,11 @@ export function getAssignableMembers(
   void subTeamId; // everybody in the troops team can be picked, whatever their sub-team
   return troopsPeople.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Stock numbers: full admin, Inventory, Marketing and Troops teams (staff and admins). Same rule as the database. */
+export function canSeeStockQuantities(user?: User | null, allUsers?: User[]): boolean {
+  if (!user || isUserLeader(user)) return false;
+  if (isFullAccessAdmin(user, allUsers)) return true;
+  const t = getUserAssignedTeams(user);
+  return t.includes('inventory') || t.includes('marketing') || t.includes('troops');
+}

@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import React, { useEffect, useState } from 'react';
 import { Booking } from '../types/inventory';
 import { getScoutFare2Meta } from '../utils/scoutFera2';
@@ -30,6 +31,7 @@ export const BookingPrintModal: React.FC<BookingPrintModalProps> = ({
   defaultDocType = 'quotation',
   onWhatsAppSent,
 }) => {
+  const canSeeStock = useCanSeeStock();
   const [docType, setDocType] = useState<'quotation' | 'production'>(defaultDocType);
   const previewScale = '0.75';
   // Notes are always OFF when an invoice opens. He turns them on only when he wants them.
@@ -812,10 +814,10 @@ Please send us any details or questions right here. We are happy to help. 🌟
                         <span className="text-emerald-400">All requested units currently available in warehouse stock</span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
+                    {canSeeStock && (<p className="text-[11px] text-slate-300 mt-0.5">
                       Recommended total production (covering deficit + buffer replenishments):{' '}
                       <strong className="text-white font-mono">{totalRecommendedProduction} units</strong>
-                    </p>
+                    </p>)}
                   </div>
 
                   <div className="sm:text-right font-mono text-xs border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
@@ -833,14 +835,14 @@ Please send us any details or questions right here. We are happy to help. 🌟
                         <th className="py-2 px-3 text-center">Color</th>
                         <th className="py-2 px-3 text-center">Size</th>
                         <th className="py-2 px-3 text-center">Client Ordered</th>
-                        <th className="py-2 px-3 text-center">Warehouse Stock</th>
+                        {canSeeStock && <th className="py-2 px-3 text-center">Warehouse Stock</th>}
                         <th className="py-2 px-3 text-center bg-amber-50 text-amber-950 font-black">
                           DEFICIT TO PRODUCE
                         </th>
-                        <th className="py-2 px-3 text-center">Min Threshold</th>
-                        <th className="py-2 px-3 text-center bg-blue-50 text-blue-950 font-bold">
+                        {canSeeStock && <th className="py-2 px-3 text-center">Min Threshold</th>}
+                        {canSeeStock && (<th className="py-2 px-3 text-center bg-blue-50 text-blue-950 font-bold">
                           Rec. Production
-                        </th>
+                        </th>)}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 text-xs bg-white">
@@ -878,9 +880,9 @@ Please send us any details or questions right here. We are happy to help. 🌟
                             <td className="py-2 px-3 text-center font-mono font-bold text-slate-900">
                               {it.quantity}
                             </td>
-                            <td className="py-2 px-3 text-center font-mono text-slate-600">
+                            {canSeeStock && (<td className="py-2 px-3 text-center font-mono text-slate-600">
                               {it.availableStock}
-                            </td>
+                            </td>)}
                             <td className="py-2 px-3 text-center font-mono font-black bg-amber-100/60 text-amber-950">
                               {hasDeficit ? (
                                 <span className="inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-bold">
@@ -890,12 +892,12 @@ Please send us any details or questions right here. We are happy to help. 🌟
                                 <span className="text-slate-400 font-normal">0</span>
                               )}
                             </td>
-                            <td className="py-2 px-3 text-center font-mono text-slate-500">
+                            {canSeeStock && (<td className="py-2 px-3 text-center font-mono text-slate-500">
                               {it.minThreshold || 5}
-                            </td>
-                            <td className="py-2 px-3 text-center font-mono font-black text-blue-900 bg-blue-50/60">
+                            </td>)}
+                            {canSeeStock && (<td className="py-2 px-3 text-center font-mono font-black text-blue-900 bg-blue-50/60">
                               {it.recommendedProduction || it.deficitQuantity}
-                            </td>
+                            </td>)}
                           </tr>
                         );
                       })}

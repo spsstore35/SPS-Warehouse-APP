@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import React, { useState, useEffect } from 'react';
 import { Product, Role, ProductVariant, MarketingOffer } from '../types/inventory';
 import { getEffectiveProductOffer } from '../utils/offers';
@@ -32,6 +33,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const isAdmin = userRole === 'admin' || userRole === 'full_admin';
   const isLeader = userRole === 'leader';
+  const canSeeStock = useCanSeeStock();
+  const hideStockBox = isLeader || !canSeeStock;
 
   // Gather all photos available
   const allCardImages = (product.images && product.images.length > 0)
@@ -169,7 +172,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Low Stock Warning Badge */}
-        {!isLeader && lowStockVariants.length > 0 && (
+        {!isLeader && canSeeStock && lowStockVariants.length > 0 && (
           <div className="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold flex items-center gap-1 shadow-sm">
             <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
             <span>{lowStockVariants.length} Low Variant{lowStockVariants.length > 1 ? 's' : ''}</span>
@@ -277,7 +280,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Bottom Stock Breakdown & Action Buttons */}
         <div className="mt-4 pt-3.5 border-t border-slate-100">
           <div className="flex items-center justify-between mb-3.5 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
-            {!isLeader ? (
+            {!hideStockBox ? (
               <div>
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Available Pieces</div>
                 <div className="text-lg sm:text-xl font-black font-mono tabular-nums text-slate-900 flex items-baseline gap-1">
@@ -292,7 +295,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             )}
 
             <div className="text-right">
-              {!isLeader && (
+              {!hideStockBox && (
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
                   {resolvedOffer.isActive ? 'Offer Price' : 'Unit Price'}
                 </div>
@@ -394,14 +397,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     <span>Edit Photos, Colors &amp; Desc</span>
                   </button>
                 )}
-                <button
+                {canSeeStock && (<button
                   type="button"
                   onClick={() => onRequestAdjustment(product)}
                   className="w-full py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-98 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[42px]"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>Request Count Adjustment</span>
-                </button>
+                </button>)}
               </div>
             ) : null}
           </div>

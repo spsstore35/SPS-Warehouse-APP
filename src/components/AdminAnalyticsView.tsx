@@ -1,3 +1,4 @@
+import { useCanSeeStock } from '../utils/stockVisibility';
 import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Booking, Product, User } from '../types/inventory';
@@ -146,6 +147,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
   users = [],
   onShowToast,
 }) => {
+  const canSeeStock = useCanSeeStock();
   const hasAnalyticsAccess = canUserAccessView(currentUser, 'analytics', users);
 
   // Global Date Range & Branch Filters
@@ -854,8 +856,8 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
         Color: r.colorName,
         'Total Qty Needed': r.totalNeeded,
         'Paid Orders Qty': r.confirmedNeeded,
-        'Live Warehouse Stock': r.warehouseStock,
-        'Net To Make / Order (Deficit)': r.netToMake,
+        'Live Warehouse Stock': canSeeStock ? r.warehouseStock : '',
+        'Net To Make / Order (Deficit)': canSeeStock ? r.netToMake : '',
         'Contributing Orders': r.ordersCount,
         'Order Numbers': r.orderNumbersList.join(', '),
       }));
@@ -1035,8 +1037,8 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
           r.size,
           r.colorName,
           r.totalNeeded,
-          r.warehouseStock,
-          r.netToMake,
+          canSeeStock ? r.warehouseStock : '',
+          canSeeStock ? r.netToMake : '',
           r.ordersCount,
           r.orderNumbersList.join(' | '),
         ]
@@ -1868,7 +1870,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              {canSeeStock && (<button
                 type="button"
                 onClick={() => setOnlyShortfall((prev) => !prev)}
                 className={`px-3 py-2 rounded-xl border text-xs font-bold transition-colors min-h-[40px] whitespace-nowrap shrink-0 ${
@@ -1878,7 +1880,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
                 }`}
               >
                 {onlyShortfall ? 'Showing Deficit Only' : 'Deficit / To Make Only'}
-              </button>
+              </button>)}
 
               <div className="relative flex-1 sm:w-56">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -2022,6 +2024,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
               {aggregatorSummary.totalUnits.toLocaleString()} units
             </div>
           </div>
+          {canSeeStock && (<>
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <div className="text-[10px] font-bold uppercase text-slate-500">Matched Live Stock</div>
             <div className="text-lg font-black font-mono tabular-nums text-emerald-700 mt-0.5">
@@ -2036,6 +2039,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
               {aggregatorSummary.totalDeficit.toLocaleString()} units
             </div>
           </div>
+          </>)}
         </div>
 
         {productionAggregatorRows.length === 0 ? (
@@ -2052,8 +2056,8 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
                     <th className="py-3 px-4 font-bold">Product + Variant</th>
                     <th className="py-3 px-4 font-bold">Color &amp; Size</th>
                     <th className="py-3 px-4 font-bold text-right">Total Qty Needed</th>
-                    <th className="py-3 px-4 font-bold text-right">Warehouse Stock</th>
-                    <th className="py-3 px-4 font-bold text-right">To Make / Order</th>
+                    {canSeeStock && <th className="py-3 px-4 font-bold text-right">Warehouse Stock</th>}
+                    {canSeeStock && <th className="py-3 px-4 font-bold text-right">To Make / Order</th>}
                     <th className="py-3 px-4 font-bold text-right">Orders</th>
                   </tr>
                 </thead>
@@ -2083,6 +2087,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-black text-slate-900">
                         {row.totalNeeded.toLocaleString()} units
                       </td>
+                      {canSeeStock && (<>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-700">
                         {row.warehouseStock.toLocaleString()} units
                       </td>
@@ -2098,6 +2103,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
                           </span>
                         )}
                       </td>
+                      </>)}
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
                         {row.ordersCount}
                       </td>
@@ -2134,12 +2140,13 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
                       <div className="font-mono tabular-nums font-black text-sm text-slate-900">
                         {row.totalNeeded.toLocaleString()} units
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                      {canSeeStock && (<div className="text-[11px] font-mono tabular-nums text-slate-500">
                         Stock: {row.warehouseStock.toLocaleString()}
-                      </div>
+                      </div>)}
                     </div>
                   </div>
 
+                  {canSeeStock && (
                   <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-mono tabular-nums">
                     <span className="text-slate-500">Net To Make:</span>
                     {row.netToMake > 0 ? (
@@ -2153,6 +2160,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
                       </span>
                     )}
                   </div>
+                  )}
                 </div>
               ))}
             </div>
