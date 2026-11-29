@@ -244,6 +244,7 @@ export function getAllowedViewsForUser(user?: User | null, allUsers?: User[]): S
         allowed.add('marketing');
         break;
       case 'budgeting':
+        allowed.add('sourcing'); // view only (see isSourcingViewOnly); database already allows reading only
         allowed.add('bookings');
         allowed.add('calendar');
         allowed.add('board');
@@ -265,6 +266,14 @@ export function canUserAccessView(
 ): boolean {
   if (!user) return false;
   return getAllowedViewsForUser(user, allUsers).has(viewId);
+}
+
+/** Budgeting people (staff and admins) may LOOK at Sourcing & Operations but never change it. */
+export function isSourcingViewOnly(user?: User | null, allUsers?: User[]): boolean {
+  if (!user || isUserLeader(user)) return false;
+  if (isFullAccessAdmin(user, allUsers)) return false;
+  const teams = getUserAssignedTeams(user);
+  return teams.includes('budgeting') && !teams.includes('purchases');
 }
 
 export function isUserMarketingMember(

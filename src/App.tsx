@@ -50,6 +50,7 @@ import {
   canUserStartShortagePurchase,
   canUserManageVendors,
   canUserManageTeamScope,
+  isSourcingViewOnly,
   isFullAccessAdmin,
   normalizeRole,
   getRoleDisplayName,
@@ -4646,6 +4647,11 @@ export default function App() {
     (r) => r.entityType.startsWith('booking_') && !isPublicReq(r)
   ).length;
 
+  const sourcingViewOnly = isSourcingViewOnly(currentUser, users);
+  const viewOnlyNoop = (..._args: any[]): any => {
+    showToast('View only: the Budgeting team cannot change Sourcing & Operations.');
+  };
+
   // Order shortages still waiting for Purchases to start a batch; only shown to people who may start them.
   const pendingShortageRequestsCount = canUserStartShortagePurchase(currentUser, users)
     ? shortageNotes.filter((n) => !n.hasBatch).length
@@ -5729,6 +5735,11 @@ export default function App() {
 
         {effectiveView === 'sourcing' && canUserAccessView(currentUser, 'sourcing', users) && (
           <div className="space-y-4">
+          {sourcingViewOnly && (
+            <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold px-3 py-2">
+              View only: the Budgeting team can look at Sourcing &amp; Operations but cannot change anything here.
+            </div>
+          )}
           <SourcingOperationsView
             needsTiles={<NeedsTiles notes={shortageNotes} lowNotes={lowStockNotes} open={needsOpen} setOpen={setNeedsOpen} />}
             needsProductIds={
@@ -5753,21 +5764,21 @@ export default function App() {
             currentUser={currentUser}
             users={users}
             teamRequests={teamChangeRequests}
-            onSubmitTeamRequest={handleSubmitTeamRequest}
-            onApproveTeamRequest={handleApproveTeamRequest}
-            onRejectTeamRequest={handleRejectTeamRequest}
-            onSaveVendor={handleSaveVendor}
-            onDeleteVendor={handleDeleteVendor}
-            onSaveWorkflow={handleSaveWorkflow}
-            onApplyWorkflowTemplate={handleApplyWorkflowTemplate}
-            onSaveStageVendor={handleSaveStageVendor}
-            onDeleteStageVendor={handleDeleteStageVendor}
-            onAddPriceEntry={handleAddPriceEntry}
-            onSaveBatch={handleSaveBatch}
-            onDeleteBatch={handleDeleteBatch}
-            onMergeBatches={handleMergeBatches}
+            onSubmitTeamRequest={sourcingViewOnly ? undefined : handleSubmitTeamRequest}
+            onApproveTeamRequest={sourcingViewOnly ? undefined : handleApproveTeamRequest}
+            onRejectTeamRequest={sourcingViewOnly ? undefined : handleRejectTeamRequest}
+            onSaveVendor={sourcingViewOnly ? viewOnlyNoop : handleSaveVendor}
+            onDeleteVendor={sourcingViewOnly ? viewOnlyNoop : handleDeleteVendor}
+            onSaveWorkflow={sourcingViewOnly ? viewOnlyNoop : handleSaveWorkflow}
+            onApplyWorkflowTemplate={sourcingViewOnly ? viewOnlyNoop : handleApplyWorkflowTemplate}
+            onSaveStageVendor={sourcingViewOnly ? viewOnlyNoop : handleSaveStageVendor}
+            onDeleteStageVendor={sourcingViewOnly ? viewOnlyNoop : handleDeleteStageVendor}
+            onAddPriceEntry={sourcingViewOnly ? viewOnlyNoop : handleAddPriceEntry}
+            onSaveBatch={sourcingViewOnly ? viewOnlyNoop : handleSaveBatch}
+            onDeleteBatch={sourcingViewOnly ? viewOnlyNoop : handleDeleteBatch}
+            onMergeBatches={sourcingViewOnly ? viewOnlyNoop : handleMergeBatches}
             orderInfo={shortageNotes}
-            onCompleteBatchStockIn={handleCompleteBatchStockIn}
+            onCompleteBatchStockIn={sourcingViewOnly ? viewOnlyNoop : handleCompleteBatchStockIn}
             onShowToast={(msg) => showToast(msg)}
           />
           </div>
