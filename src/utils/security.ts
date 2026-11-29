@@ -313,7 +313,8 @@ export function canDirectEditProductMedia(user?: User | null, allUsers?: User[])
 export function canExportCatalogCsv(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user)) return false;
   if (isFullAccessAdmin(user, allUsers)) return true;
-  return getUserAssignedTeams(user).includes('inventory');
+  const t = getUserAssignedTeams(user);
+  return t.includes('inventory') || t.includes('marketing');
 }
 
 /** Inventory staff and Marketing staff cannot change a photo themselves; they send a request. */
