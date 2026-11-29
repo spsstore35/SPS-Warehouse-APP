@@ -17,24 +17,29 @@ interface Props {
 
 const isPlaceholder = (e?: string | null) => !e || /@noemail\.sps\.local$/i.test(e);
 
-/** Resize a chosen picture to a small 160x160 JPEG data URL (center crop). */
+/** Resize a chosen picture to a square JPEG data URL (center crop). Starts at 512px and steps down only if the result is over the database limit (60000 characters). */
 function resizeToAvatar(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const size = 160;
-      const c = document.createElement('canvas');
-      c.width = size;
-      c.height = size;
-      const ctx = c.getContext('2d');
-      if (!ctx) return reject(new Error('no canvas'));
-      const side = Math.min(img.width, img.height);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, size, size);
-      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', 0.82));
+      const side = Math.min(img.width, img.height);
+      const attempts: Array<[number, number]> = [[512, 0.82], [512, 0.7], [448, 0.7], [384, 0.7], [320, 0.7], [256, 0.7], [192, 0.7]];
+      for (const [size, q] of attempts) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        if (!ctx) return reject(new Error('no canvas'));
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        const out = c.toDataURL('image/jpeg', q);
+        if (out.length <= 58000) return resolve(out);
+      }
+      reject(new Error('too big'));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
     img.src = url;
