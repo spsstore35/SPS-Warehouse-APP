@@ -2211,7 +2211,7 @@ export default function App() {
   };
   useEffect(() => {
     refreshShortageNotes();
-    const t = setInterval(refreshShortageNotes, 20000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") refreshShortageNotes(); }, 45000);
     const onVis = () => { if (document.visibilityState === 'visible') refreshShortageNotes(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
