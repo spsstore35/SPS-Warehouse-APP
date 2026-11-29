@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Check, X, Clock, ShieldCheck, MessageSquare, ChevronDown, ChevronUp, Inbox } from 'lucide-react';
 import { StoreTeamId, TeamChangeRequest, User } from '../types/inventory';
-import { canUserManageTeamScope, getUserAssignedTeams, isFullAccessAdmin, isUserAdmin } from '../utils/security';
+import {
+  canDirectEditProductMedia,
+  canUserManageTeamScope,
+  getUserAssignedTeams,
+  isFullAccessAdmin,
+  isUserAdmin,
+} from '../utils/security';
 
 interface TeamRequestsPanelProps {
   currentUser: User;
@@ -11,6 +17,8 @@ interface TeamRequestsPanelProps {
   onApproveRequest: (req: TeamChangeRequest, adminNote?: string) => void;
   onRejectRequest: (req: TeamChangeRequest, adminNote?: string) => void;
   title?: string;
+  /** Optional: only show these kinds of requests (for example only photo requests). */
+  entityTypes?: string[];
 }
 
 const TEAM_LABELS: Record<StoreTeamId, string> = {
@@ -30,6 +38,7 @@ export const TeamRequestsPanel: React.FC<TeamRequestsPanelProps> = ({
   onApproveRequest,
   onRejectRequest,
   title,
+  entityTypes,
 }) => {
   const isAdmin = isUserAdmin(currentUser);
   const fullAdmin = isFullAccessAdmin(currentUser, users);
@@ -43,14 +52,17 @@ export const TeamRequestsPanel: React.FC<TeamRequestsPanelProps> = ({
     const scopeSet = new Set(teamScopes);
     return requests.filter((r) => {
       if (!scopeSet.has(r.teamScope)) return false;
+      if (entityTypes && !entityTypes.includes(r.entityType)) return false;
       if (fullAdmin) return true;
+      // Photo requests: the Inventory and Marketing admins see and decide both teams' requests.
+      if (r.entityType === 'product_media' && canDirectEditProductMedia(currentUser, users)) return true;
       if (isAdmin) {
         return myTeams.includes(r.teamScope) || canUserManageTeamScope(currentUser, r.teamScope, users);
       }
       // Staff see their own submitted requests + team requests they submitted
       return r.requestedById === currentUser.id || myTeams.includes(r.teamScope);
     });
-  }, [requests, teamScopes, fullAdmin, isAdmin, myTeams, currentUser, users]);
+  }, [requests, teamScopes, entityTypes, fullAdmin, isAdmin, myTeams, currentUser, users]);
 
   const pendingList = useMemo(
     () => relevantRequests.filter((r) => r.status === 'pending'),
@@ -66,7 +78,10 @@ export const TeamRequestsPanel: React.FC<TeamRequestsPanelProps> = ({
   if (relevantRequests.length === 0) return null;
 
   const canReviewReq = (req: TeamChangeRequest) =>
-    isAdmin && (fullAdmin || canUserManageTeamScope(currentUser, req.teamScope, users));
+    isAdmin &&
+    (fullAdmin ||
+      canUserManageTeamScope(currentUser, req.teamScope, users) ||
+      (req.entityType === 'product_media' && canDirectEditProductMedia(currentUser, users)));
 
   return (
     <div

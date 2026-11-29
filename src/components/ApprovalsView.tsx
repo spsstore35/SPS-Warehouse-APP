@@ -59,7 +59,8 @@ interface ApprovalsViewProps {
   onUpdateUserContact?: (
     userId: string,
     username?: string,
-    phone?: string
+    phone?: string,
+    email?: string
   ) => Promise<{ ok: boolean; error?: string } | void> | void;
   onCreateUserDirectly?: (data: {
     name: string;
@@ -176,6 +177,10 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
   const [editPhoneCountry, setEditPhoneCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [editPhoneNat, setEditPhoneNat] = useState('');
   const [editPhoneError, setEditPhoneError] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editEmailError, setEditEmailError] = useState('');
+  const realEmailOf = (u?: { email?: string } | null) =>
+    u?.email && !/@noemail\.sps\.local$/i.test(u.email) ? u.email.toLowerCase() : '';
   // Same value as before when the box was not touched; otherwise the checked, normalized number.
   const editPhone = (() => {
     if (!userToEditRole) return '';
@@ -220,6 +225,8 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
     setEditPhoneCountry(sp.country);
     setEditPhoneNat(sp.national);
     setEditPhoneError('');
+    setEditEmail(realEmailOf(user));
+    setEditEmailError('');
     setNewSelectedRole(isFullAccessAdmin(user, users) ? 'full_admin' : normalizeRole(user.role));
     setNewSelectedTeams(resolvedTeams);
     setNewSelectedFare2(resolvedFare2);
@@ -2135,6 +2142,25 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                     {editPhoneError && <p className="text-xs text-rose-600 mt-1">{editPhoneError}</p>}
                   </div>
                 </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1 uppercase tracking-wider">
+                    Email (optional, can be added later)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={editEmail}
+                      onChange={(e) => {
+                        setEditEmail(e.target.value);
+                        setEditEmailError('');
+                      }}
+                      placeholder="name@example.com"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                    />
+                    {editEmailError && <p className="text-xs text-rose-600 mt-1">{editEmailError}</p>}
+                  </div>
+                </div>
               </div>
 
               {/* Section 1: System Role (Ordered: Full Access, Admin, Staff, Scout Leader) */}
@@ -2374,6 +2400,20 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                   onClick={() => {
                     if (!userToEditRole) return;
                     {
+                      const em = editEmail.trim().toLowerCase();
+                      if (em !== realEmailOf(userToEditRole)) {
+                        if (!em) {
+                          setEditEmailError('An email cannot be removed once added. Type a new email instead.');
+                          return;
+                        }
+                        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+                          setEditEmailError('Please enter a valid email address.');
+                          return;
+                        }
+                      }
+                      setEditEmailError('');
+                    }
+                    {
                       const origPhone = splitStoredPhone(userToEditRole.phone);
                       const phoneUntouched = origPhone.country === editPhoneCountry && origPhone.national === editPhoneNat;
                       if (!phoneUntouched && editPhoneNat.trim()) {
@@ -2404,7 +2444,8 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                       originalEditFare2.some((id) => !finalFare2.includes(id));
                     const contactChanged =
                       normalizeUsername(editUsername) !== normalizeUsername(userToEditRole.username) ||
-                      normalizePhoneNumber(editPhone) !== normalizePhoneNumber(userToEditRole.phone);
+                      normalizePhoneNumber(editPhone) !== normalizePhoneNumber(userToEditRole.phone) ||
+                      editEmail.trim().toLowerCase() !== realEmailOf(userToEditRole);
 
                     if (!roleChanged && !teamsChanged && !fare2Changed && !contactChanged) {
                       setUserToEditRole(null);
@@ -2450,7 +2491,8 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
         const nextCleanPhone = normalizePhoneNumber(editPhone) || undefined;
         const contactChanged =
           (nextCleanUsername || '') !== normalizeUsername(userToEditRole.username) ||
-          (nextCleanPhone || '') !== normalizePhoneNumber(userToEditRole.phone);
+          (nextCleanPhone || '') !== normalizePhoneNumber(userToEditRole.phone) ||
+          editEmail.trim().toLowerCase() !== realEmailOf(userToEditRole);
 
         const getTeamObj = (id: StoreTeamId) => STORE_TEAMS.find((t) => t.id === id);
         const formatTeamLabels = (ids: StoreTeamId[]) =>
@@ -2469,7 +2511,10 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
               const contactRes = await onUpdateUserContact(
                 userToEditRole.id,
                 nextCleanUsername,
-                nextCleanPhone
+                nextCleanPhone,
+                editEmail.trim().toLowerCase() !== realEmailOf(userToEditRole)
+                  ? editEmail.trim().toLowerCase()
+                  : undefined
               );
               if (contactRes && contactRes.ok === false) {
                 return;
