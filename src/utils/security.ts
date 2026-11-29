@@ -517,8 +517,15 @@ export function getAssignableMembers(
   return troopsPeople.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Stock numbers: full admin, Inventory, Marketing and Troops teams (staff and admins). Same rule as the database. */
+/** Stock numbers: full admin and every team member (Inventory, Marketing, Troops, Purchases, Budgeting...). Not leaders, not workers without a team. Same rule as the database. */
 export function canSeeStockQuantities(user?: User | null, allUsers?: User[]): boolean {
+  if (!user || isUserLeader(user)) return false;
+  if (isFullAccessAdmin(user, allUsers)) return true;
+  return getUserAssignedTeams(user).length > 0;
+}
+
+/** Who may send a "Request Count Adjustment": full admin, Inventory, Marketing, Troops. Purchases and Budgeting only view. */
+export function canRequestStockAdjustment(user?: User | null, allUsers?: User[]): boolean {
   if (!user || isUserLeader(user)) return false;
   if (isFullAccessAdmin(user, allUsers)) return true;
   const t = getUserAssignedTeams(user);

@@ -1,4 +1,4 @@
-import { useCanSeeStock } from '../utils/stockVisibility';
+import { useCanSeeStock, useCanRequestStockAdjustment } from '../utils/stockVisibility';
 import React, { useState } from 'react';
 import { Product, ProductVariant, Role } from '../types/inventory';
 import {
@@ -47,6 +47,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const isAdmin = userRole === 'admin' || userRole === 'full_admin';
   // "Leader view" = prices only, no stock numbers. Also used for everyone who may not see stock.
   const canSeeStock = useCanSeeStock();
+  const canRequestAdj = useCanRequestStockAdjustment();
   const isLeader = userRole === 'leader' || !canSeeStock;
 
   // Images list
@@ -447,7 +448,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           <span className="text-xs text-slate-500 ml-1 font-medium">units</span>
                         </div>
 
-                        <button
+                        {canRequestAdj && (<button
                           type="button"
                           onClick={() => onRequestAdjustment(product, variant)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors min-h-[38px] ${
@@ -458,7 +459,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         >
                           <SlidersHorizontal className="w-3.5 h-3.5" />
                           <span>{isAdmin ? 'Direct Adjust' : 'Request Count'}</span>
-                        </button>
+                        </button>)}
 
                         {/* Admin-only delete variant size button */}
                         {isAdmin && cleanVariants.length > 1 && onDeleteVariant && (
