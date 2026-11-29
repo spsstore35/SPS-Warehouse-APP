@@ -16,6 +16,7 @@ export function ZoomableAvatar({
   fallback: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   if (!url) {
     return (
       <span className={className} style={style}>
@@ -34,18 +35,50 @@ export function ZoomableAvatar({
         onClick={(e) => {
           e.stopPropagation();
           e.preventDefault();
-          setOpen(true);
+          setMenu(true);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.stopPropagation();
             e.preventDefault();
-            setOpen(true);
+            setMenu(true);
           }
         }}
       >
         <img src={url} alt="" className="w-full h-full object-cover" />
       </span>
+      {menu &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[290] bg-black/40 flex items-end sm:items-center justify-center p-4"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenu(false);
+            }}
+          >
+            <div className="w-full max-w-xs bg-white rounded-2xl shadow-2xl p-2 space-y-1" onClick={(e) => e.stopPropagation()}>
+              <div className="px-3 pt-2 pb-1 text-xs font-bold text-slate-500 truncate">{name}</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenu(false);
+                  setOpen(true);
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-bold text-slate-900 hover:bg-slate-100"
+              >
+                View image
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenu(false)}
+                className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
       {open &&
         createPortal(
           <div
