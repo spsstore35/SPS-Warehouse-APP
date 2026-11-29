@@ -1,6 +1,7 @@
 import { PhoneField } from './PhoneField';
 import { DEFAULT_PHONE_COUNTRY, splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 import React, { useState } from 'react';
+import { ZoomableAvatar } from './ZoomableAvatar';
 import { AdjustmentRequest, User, Role, Product, StoreTeamId } from '../types/inventory';
 import { STORE_TEAMS } from './CalendarView';
 import { SCOUT_FERA2_LIST, getScoutFare2Meta } from '../utils/scoutFera2';
@@ -1261,12 +1262,13 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                   >
                     {/* User details */}
                     <div className="flex items-center gap-3">
-                      <div
+                      <ZoomableAvatar
+                        url={user.avatarUrl}
+                        name={user.name}
                         className="w-10 h-10 overflow-hidden rounded-xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm"
                         style={{ backgroundColor: user.avatarColor || (isCurrentUser ? '#d97706' : '#0284c7') }}
-                      >
-                        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" /> : (user.name.charAt(0).toUpperCase())}
-                      </div>
+                        fallback={user.name.charAt(0).toUpperCase()}
+                      />
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-sm font-bold text-slate-900">{user.name}</h4>

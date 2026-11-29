@@ -770,7 +770,7 @@ export const Header: React.FC<HeaderProps> = ({
                       className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                     >
                       <UserCog className="w-3.5 h-3.5 text-amber-600" />
-                      <span>My profile (photo, username, email, phone)</span>
+                      <span>My profile</span>
                     </button>
                   </div>
 

@@ -593,7 +593,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
               >
                 <UserCog className="w-4 h-4 text-amber-600" />
-                <span>My profile (photo, username, email, phone)</span>
+                <span>My profile</span>
               </button>
             </div>
 

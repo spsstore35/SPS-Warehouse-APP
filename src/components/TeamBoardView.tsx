@@ -20,6 +20,7 @@ import {
   normalizeRole,
   VALID_STORE_TEAM_IDS,
 } from '../utils/security';
+import { ZoomableAvatar } from './ZoomableAvatar';
 import { TeamRequestsPanel } from './TeamRequestsPanel';
 import {
   Kanban,
@@ -1900,7 +1901,9 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
                                       className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
                                       title={`Click to view ${member.name}'s teams, events, tasks & assigned orders`}
                                     >
-                                      <span
+                                      <ZoomableAvatar
+                                        url={member.avatarUrl}
+                                        name={member.name}
                                         className={`w-8 h-8 rounded-full text-white text-xs font-black flex items-center justify-center shrink-0 ${
                                           isMemberAdmin ? 'ring-2 ring-amber-400 shadow-xs' : ''
                                         }`}
@@ -1909,9 +1912,8 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
                                             ? '#b45309'
                                             : getAvatarColor(member.name, member.avatarColor),
                                         }}
-                                      >
-                                        {getInitials(member.name)}
-                                      </span>
+                                        fallback={getInitials(member.name)}
+                                      />
                                       <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-1.5">
                                           <span className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700 truncate transition-colors">
