@@ -272,16 +272,21 @@ export async function fetchProductsFromDb(): Promise<Product[]> {
   // Leaders never get quantities: the database gives them a view without quantity columns.
   // Stock numbers come only from the real table, and the database only lets full admin, Inventory
   // and Marketing read it. Everyone else reads sizes/colours from a view that has no quantities.
-  const canSeeStock = await fetchCanSeeStockFromDb();
-  let { data: variantsData, error: varError } = await fetchAllRows(
-    canSeeStock ? 'product_variants' : 'variants_basic'
-  );
-  if (varError && !canSeeStock && /variants_basic/.test(String(varError.message || ''))) {
-    // View not installed yet: use the old leader view.
-    const fb = await fetchAllRows('leader_product_variants');
-    variantsData = fb.data;
-    varError = fb.error;
+  const dbSee = await fetchCanSeeStockFromDb();
+  let isLeaderRole = false;
+  if (dbSee === null) {
+    // Database rule not installed yet: old behaviour (leaders read the leader view).
+    try {
+      const { data: roleData } = await supabase.rpc('app_role');
+      isLeaderRole = roleData === 'leader';
+    } catch {
+      /* function not installed yet */
+    }
   }
+  const canSeeStock = dbSee === null ? !isLeaderRole : dbSee;
+  let { data: variantsData, error: varError } = await fetchAllRows(
+    dbSee === null ? (isLeaderRole ? 'leader_product_variants' : 'product_variants') : canSeeStock ? 'product_variants' : 'variants_basic'
+  );
 
   if (varError) throw varError;
 
@@ -1399,8 +1404,6 @@ export async function fetchBookingsFromDb(): Promise<Booking[]> {
   }
 
   const allItems = itemsData || [];
-  // Old stock snapshots live in a table only the stock roles can read (empty for everyone else).
-  const itemStockSnap = await fetchBookingItemStockFromDb();
 
   return bookingsData.map((b: any) => {
     const lineItems: BookingItem[] = allItems
@@ -1418,10 +1421,10 @@ export async function fetchBookingsFromDb(): Promise<Booking[]> {
         quantity: it.quantity,
         unitPrice: Number(it.unit_price) || 0,
         totalPrice: Number(it.total_price) || 0,
-        availableStock: itemStockSnap[it.id]?.availableStock ?? it.available_stock ?? 0,
+        availableStock: it.available_stock ?? 0,
         deficitQuantity: it.deficit_quantity ?? 0,
-        minThreshold: itemStockSnap[it.id]?.minThreshold ?? it.min_threshold ?? 5,
-        recommendedProduction: itemStockSnap[it.id]?.recommendedProduction ?? it.recommended_production ?? 0,
+        minThreshold: it.min_threshold ?? 5,
+        recommendedProduction: it.recommended_production ?? 0,
       }));
 
     return {
@@ -2802,29 +2805,13 @@ export async function takeOrderStockInDb(ref: string, variantId: string, qty: nu
   return Number(data) || 0;
 }
 
-/** Old stock snapshots of order lines (itemId -> numbers). Only the stock roles can read them. */
-export async function fetchBookingItemStockFromDb(): Promise<Record<string, { availableStock: number; minThreshold: number | null; recommendedProduction: number }>> {
-  const { data, error } = await supabase.from('booking_item_stock').select('item_id, available_stock, min_threshold, recommended_production').limit(10000);
-  if (error) return {};
-  const out: Record<string, { availableStock: number; minThreshold: number | null; recommendedProduction: number }> = {};
-  (data || []).forEach((r: any) => {
-    out[String(r.item_id)] = {
-      availableStock: Number(r.available_stock) || 0,
-      minThreshold: r.min_threshold === null || r.min_threshold === undefined ? null : Number(r.min_threshold),
-      recommendedProduction: Number(r.recommended_production) || 0,
-    };
-  });
-  return out;
-}
-
-
-/** Does the database let this user read stock numbers? (true when the database has no such rule yet) */
-export async function fetchCanSeeStockFromDb(): Promise<boolean> {
+/** Does the database let this user read stock numbers? null = the database has no such rule yet (use the app rule). */
+export async function fetchCanSeeStockFromDb(): Promise<boolean | null> {
   try {
     const { data, error } = await supabase.rpc('app_can_see_stock');
-    if (error) return true;
+    if (error) return null;
     return data === true;
   } catch {
-    return true;
+    return null;
   }
 }

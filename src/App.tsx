@@ -64,6 +64,7 @@ import {
   normalizePhoneNumber,
   isBookingInMySubTeam,
   canSeeStockQuantities,
+  canRequestStockAdjustment,
 } from './utils/security';
 import {
   checkSupabaseConnection,
@@ -78,7 +79,6 @@ import {
   takeOrderStockInDb,
   fetchCanSeeStockFromDb,
   stockShortByFromDb,
-  fetchBookingItemStockFromDb,
   fetchStockReservedFromDb,
   previewStockAdjustInDb,
   recordOrderShortfallInDb,
@@ -4951,7 +4951,7 @@ export default function App() {
   const showQueueKpiCard = !isLeader && (showAccountKpi || showStockKpi || showWorkerReqKpi);
 
   return (
-    <StockVisibilityProvider canSee={canSeeStock}>
+    <StockVisibilityProvider canSee={canSeeStock} canRequest={canRequestStockAdjustment(currentUser, users)}>
       <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-20 md:pb-8 selection:bg-amber-500/20 selection:text-amber-900 print:hidden">
         {/* Top Bar Header */}
         <Header
@@ -5508,7 +5508,7 @@ export default function App() {
                       activeOffer={promoInfo?.offer || null}
                       onOpenDetails={(p) => setDetailProduct(p)}
                       onRequestAdjustment={(p, variant) => {
-                        if (isLeader) return;
+                        if (isLeader || !canRequestStockAdjustment(currentUser, users)) return;
                         setAdjustmentTarget({ product: p, variant });
                       }}
                       onEditProduct={(p) => {
@@ -6087,7 +6087,7 @@ export default function App() {
           canEditMedia={canEditProductMedia}
           onClose={() => setDetailProduct(null)}
           onRequestAdjustment={(p, variant) => {
-            if (isLeader) return;
+            if (isLeader || !canRequestStockAdjustment(currentUser, users)) return;
             setDetailProduct(null);
             setAdjustmentTarget({ product: p, variant });
           }}

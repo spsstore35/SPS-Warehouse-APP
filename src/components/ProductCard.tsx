@@ -1,4 +1,4 @@
-import { useCanSeeStock } from '../utils/stockVisibility';
+import { useCanSeeStock, useCanRequestStockAdjustment } from '../utils/stockVisibility';
 import React, { useState, useEffect } from 'react';
 import { Product, Role, ProductVariant, MarketingOffer } from '../types/inventory';
 import { getEffectiveProductOffer } from '../utils/offers';
@@ -34,6 +34,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const isAdmin = userRole === 'admin' || userRole === 'full_admin';
   const isLeader = userRole === 'leader';
   const canSeeStock = useCanSeeStock();
+  const canRequestAdj = useCanRequestStockAdjustment();
   const hideStockBox = isLeader || !canSeeStock;
 
   // Gather all photos available
@@ -397,7 +398,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     <span>Edit Photos, Colors &amp; Desc</span>
                   </button>
                 )}
-                {canSeeStock && (<button
+                {canSeeStock && canRequestAdj && (<button
                   type="button"
                   onClick={() => onRequestAdjustment(product)}
                   className="w-full py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-98 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[42px]"
