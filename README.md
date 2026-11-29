@@ -22,17 +22,11 @@ Designed for apparel and uniform distribution facilities, SPS Warehouse provides
 
 ---
 
-### 2. Dual-Tier Roles & Approval Queues
+### 2. Roles, Teams & Approval Queues
 
-| Feature | Floor Staff | Admin Authority |
-|---|---|---|
-| **Browse Inventory** | ✅ View active & pending items | ✅ Full view & editing |
-| **Direct Stock Adjustment** | ❌ (Submit adjustment request) | ✅ Immediate real-time update |
-| **Add New Garments** | ✅ (Saved as *Pending Approval*) | ✅ Immediate live activation |
-| **Approve Garment Submissions** | ❌ | ✅ 1-Click approval & publish |
-| **Review Stock Adjustment Requests** | ❌ | ✅ Approve / Reject with notes |
-| **Authorize Staff Registrations** | ❌ | ✅ Approve pending staff accounts |
-| **Catalog Deletion** | ❌ | ✅ Delete items, sizes, categories, accounts |
+Four roles (full admin, team admin, staff, leader) and six teams (Inventory, Scout Fera2, Purchases, Budgeting, Marketing, Calendar). What each person sees and can do is enforced by the database. Staff send requests (stock counts, photos, prices, orders) that the right admin approves.
+
+**Full plain-words guide to every screen, role, rule and the deploy flow: [docs/APP_GUIDE.md](docs/APP_GUIDE.md).**
 
 ---
 
