@@ -45,6 +45,7 @@ import {
   isUserMarketingMember,
   canEditProductMediaAndColors,
   canFullEditProducts,
+  canExportCatalogCsv,
   getUserAssignedTeams,
   canDirectEditProductMedia,
   canRequestProductMedia,
@@ -1414,7 +1415,7 @@ export default function App() {
     // Save product to Supabase FIRST so foreign key constraint is satisfied and no unsaved data remains in state
     try {
       const canInsertProducts =
-        isFullAccessAdmin(currentUser, users) || (isAdmin && getUserAssignedTeams(currentUser).includes('inventory'));
+        canFullEditProducts(currentUser, users);
       if (isEdit && !canInsertProducts) await applyProductMediaToDb(finalProd);
       else await upsertProductToDb(finalProd);
     } catch (err: any) {
@@ -2601,6 +2602,7 @@ export default function App() {
 
   // Export Full Inventory Catalog (All Items & Variants) to CSV
   const handleExportCatalogCsv = () => {
+    if (!canExportCatalogCsv(currentUser, users)) return;
     const csvEscape = (val: unknown): string => {
       const s = val === undefined || val === null ? '' : String(val);
       return `"${s.replace(/"/g, '""')}"`;
@@ -5077,7 +5079,7 @@ export default function App() {
 
               {/* Action buttons */}
               <div className="flex flex-wrap items-center gap-2">
-                {!isLeader && (
+                {canExportCatalogCsv(currentUser, users) && (
                   <button
                     type="button"
                     onClick={handleExportCatalogCsv}
@@ -5574,7 +5576,7 @@ export default function App() {
               title="Product photo requests"
             />
           )}
-          {(isFullAccessAdmin(currentUser, users) || getUserAssignedTeams(currentUser).includes('inventory')) && (
+          {canFullEditProducts(currentUser, users) && (
           <AuditLogView
             logs={auditLogs}
             products={products}
@@ -6013,6 +6015,7 @@ export default function App() {
         pendingShortageCount={pendingShortageRequestsCount}
         pendingPublicBookingReqCount={pendingPublicBookingReqCount}
         pendingClientBookingReqCount={pendingClientBookingReqCount}
+        onProfileUpdated={(patch) => setCurrentUser((u) => (u ? { ...u, ...Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== undefined || k === 'avatarUrl')) } : u))}
         approvalsTab={approvalsTab}
         onOpenAddProduct={() => {
           if (!canUserAccessView(currentUser, 'add-product', users)) return;

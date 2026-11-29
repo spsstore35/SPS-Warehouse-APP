@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User } from '../types/inventory';
-import { Package, CheckSquare, Clock, PlusCircle, History, LogOut, X, Users, CalendarCheck, Bell, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2 } from 'lucide-react';
+import { Package, CheckSquare, Clock, PlusCircle, History, LogOut, X, Users, CalendarCheck, Bell, BarChart3, CalendarDays, Kanban, Factory, Megaphone, Wallet, KeyRound, Link2, UserCog } from 'lucide-react';
 import {
   isUserAdmin,
   isUserLeader,
@@ -11,6 +11,7 @@ import {
 } from '../utils/security';
 import { STORE_TEAMS } from './CalendarView';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { MyContactModal } from './MyContactModal';
 import {
   getNotificationPermissionState,
   requestNotificationPermission,
@@ -33,6 +34,7 @@ interface BottomNavProps {
   users?: User[];
   onOpenAddProduct?: () => void;
   onOpenNewBooking?: () => void;
+  onProfileUpdated?: (patch: { email?: string; phone?: string; username?: string; avatarUrl?: string }) => void;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
@@ -51,6 +53,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   users = [],
   onOpenAddProduct,
   onOpenNewBooking,
+  onProfileUpdated,
 }) => {
   const isAdmin = isUserAdmin(currentUser);
   const isLeader = isUserLeader(currentUser);
@@ -58,6 +61,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const fullAccessAdmin = isFullAccessAdmin(currentUser, users);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showMyProfile, setShowMyProfile] = useState(false);
   const [showCreateChoiceSheet, setShowCreateChoiceSheet] = useState(false);
 
   const canAnalytics = canUserAccessView(currentUser, 'analytics', users);
@@ -578,6 +582,21 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               )}
             </div>
 
+            {/* My profile (photo, username, email, phone) */}
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAccountSheet(false);
+                  setShowMyProfile(true);
+                }}
+                className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
+              >
+                <UserCog className="w-4 h-4 text-amber-600" />
+                <span>My profile (photo, username, email, phone)</span>
+              </button>
+            </div>
+
             {/* Change Password */}
             <div className="pt-2 border-t border-slate-100">
               <button
@@ -739,6 +758,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         </div>
       )}
 
+      {showMyProfile && (
+        <MyContactModal isOpen currentUser={currentUser} onClose={() => setShowMyProfile(false)} onSaved={(patch) => onProfileUpdated?.(patch)} />
+      )}
       <ChangePasswordModal
         isOpen={showChangePassword}
         currentUser={currentUser}
