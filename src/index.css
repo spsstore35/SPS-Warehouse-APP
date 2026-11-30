@@ -100,3 +100,22 @@
   }
 }
 
+
+/* Christmas /order header: PublicOrderPage adds this class only until Jan 7, 2027.
+   One crop per screen size; olive stays underneath while the image loads. */
+.order-header-xmas {
+  background-color: #566524;
+  background-image: url('/order-header-xmas-mobile.jpg');
+  background-size: cover;
+  background-position: center top;
+}
+@media (min-width: 768px) {
+  .order-header-xmas {
+    background-image: url('/order-header-xmas-tablet.jpg');
+  }
+}
+@media (min-width: 1024px) {
+  .order-header-xmas {
+    background-image: url('/order-header-xmas-desktop.jpg');
+  }
+}

@@ -33,6 +33,9 @@ async function call(body: unknown): Promise<any> {
 type Lang = 'ar' | 'en';
 const OLIVE = '#566524';
 const GOLD = '#F5B316';
+// Christmas header: shows until the end of Jan 7, 2027 (visitor's local time), then the plain
+// olive header returns on its own. No deploy needed for the switch back.
+const XMAS_HEADER = Date.now() < new Date(2027, 0, 8).getTime();
 const T: Record<Lang, Record<string, string>> = {
   en: {
     brand: 'SPS Store', sub: 'Order your gear in 3 easy steps. No account needed.',
@@ -286,7 +289,7 @@ export const PublicOrderPage: React.FC = () => {
   return (
     <div dir={rootDir} className="min-h-screen bg-[#FBF8EE] pb-28 lg:pb-10 text-slate-900">
       {light && <Lightbox images={light.images} start={light.start} title={light.title} closeLabel={t('close')} onClose={() => setLight(null)} />}
-      <div className="text-white px-4 md:px-8 pt-4 md:pt-6 pb-9 md:pb-12" style={{ background: OLIVE }}>
+      <div className={`text-white px-4 md:px-8 pt-4 md:pt-6 pb-9 md:pb-12${XMAS_HEADER ? ' order-header-xmas' : ''}`} style={XMAS_HEADER ? undefined : { background: OLIVE }}>
         <div className="max-w-xl md:max-w-3xl lg:max-w-6xl mx-auto">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
