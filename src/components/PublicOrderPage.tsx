@@ -30,6 +30,35 @@ async function call(body: unknown): Promise<any> {
 }
 
 
+// Copy that works everywhere: Clipboard API first, then the legacy textarea +
+// execCommand path for browsers and in-app webviews that block it. Returns
+// false only when both fail.
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (window.isSecureContext && navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) { /* fall back below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
 type Lang = 'ar' | 'en';
 const OLIVE = '#566524';
 const GOLD = '#F5B316';
@@ -233,6 +262,16 @@ export const PublicOrderPage: React.FC = () => {
     setCapKey((k) => k + 1);
   };
 
+  const [copied, setCopied] = useState(false);
+  const copyInstapay = async () => {
+    if (await copyText(INSTAPAY_NUMBER)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+  const CopyInstaBtn = (
+    <button type="button" className="text-xs font-bold px-2 py-1 rounded-lg border" onClick={copyInstapay}>{copied ? t('instaCopied') : t('instaCopy')}</button>
+  );
   const box = 'w-full border-2 border-slate-200 focus:border-[#566524] outline-none rounded-2xl px-4 py-3 text-base bg-white';
   const wa = `https://wa.me/${WHATSAPP.replace('+', '')}`;
   const withWa = (str: string) => str.split('\u0000').map((part, i, a) => <React.Fragment key={i}>{part}{i < a.length - 1 ? <b dir="ltr">{WHATSAPP}</b> : null}</React.Fragment>);
@@ -262,7 +301,7 @@ export const PublicOrderPage: React.FC = () => {
               <>
                 <div className="font-black text-base">{t('next')}</div>
                 <div className="rounded-xl bg-white/70 border p-2 text-sm space-y-1" style={{ borderColor: GOLD }}>
-                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b><button type="button" className="text-xs font-bold px-2 py-1 rounded-lg border" onClick={() => navigator.clipboard?.writeText(INSTAPAY_NUMBER)}>{t('instaCopy')}</button></span></div>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b>{CopyInstaBtn}</span></div>
                         <div className="flex items-center justify-between gap-2"><span>{t('instaName')}</span><b dir="ltr">{INSTAPAY_NAME}</b></div>
                       </div>
                 <ol className="list-decimal ms-5 space-y-1">
@@ -431,7 +470,7 @@ export const PublicOrderPage: React.FC = () => {
                       <div className="font-bold">{t('instaTitle')}</div>
                       <div>{withWa(t('instaText', { a: money(required), w: '\u0000' }))}</div>
                       <div className="rounded-xl bg-white/70 border p-2 text-sm space-y-1" style={{ borderColor: GOLD }}>
-                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b><button type="button" className="text-xs font-bold px-2 py-1 rounded-lg border" onClick={() => navigator.clipboard?.writeText(INSTAPAY_NUMBER)}>{t('instaCopy')}</button></span></div>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b>{CopyInstaBtn}</span></div>
                         <div className="flex items-center justify-between gap-2"><span>{t('instaName')}</span><b dir="ltr">{INSTAPAY_NAME}</b></div>
                       </div>
                     </div>
