@@ -30,37 +30,6 @@ async function call(body: unknown): Promise<any> {
 }
 
 
-// Copy that works everywhere. The legacy textarea + execCommand path runs
-// FIRST and synchronously inside the tap, so it keeps the user activation
-// that iOS Safari drops across an await. The Clipboard API is the fallback.
-// Returns false only when both fail - some in-app webviews report success
-// without copying, so callers also offer the number as selectable text.
-async function copyText(text: string): Promise<boolean> {
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '0';
-    ta.style.left = '0';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    const ok = document.execCommand('copy');
-    ta.remove();
-    if (ok) return true;
-  } catch (_) { /* try the Clipboard API below */ }
-  try {
-    if (window.isSecureContext && navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) { /* no programmatic copy in this browser */ }
-  return false;
-}
-
 type Lang = 'ar' | 'en';
 const OLIVE = '#566524';
 const GOLD = '#F5B316';
@@ -267,19 +236,31 @@ export const PublicOrderPage: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const instaNumRef = useRef<HTMLInputElement | null>(null);
   const copyInstapay = async () => {
-    if (await copyText(INSTAPAY_NUMBER)) {
+    const el = instaNumRef.current;
+    let ok = false;
+    if (el) {
+      // Select the VISIBLE number and copy that selection. iOS Safari refuses
+      // execCommand copies from hidden/off-screen elements, and drops the tap's
+      // activation across an await, so this must stay synchronous and visible.
+      el.focus({ preventScroll: true });
+      el.select();
+      el.setSelectionRange(0, el.value.length);
+      try { ok = document.execCommand('copy'); } catch (_) { /* try the Clipboard API */ }
+    }
+    if (!ok) {
+      try {
+        if (window.isSecureContext && navigator.clipboard) {
+          await navigator.clipboard.writeText(INSTAPAY_NUMBER);
+          ok = true;
+        }
+      } catch (_) { /* the selection below is the fallback */ }
+    }
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } else {
-      // This browser won't copy for us: select the number so the phone
-      // pops its own Copy option on the selected text.
-      const el = instaNumRef.current;
-      if (el) {
-        el.focus();
-        el.select();
-        el.setSelectionRange(0, el.value.length);
-      }
     }
+    // When copying failed, the number stays selected: one tap on it brings up
+    // the phone's own Copy option.
   };
   const CopyInstaBtn = (
     <button type="button" className="text-xs font-bold px-2 py-1 rounded-lg border" onClick={copyInstapay}>{copied ? t('instaCopied') : t('instaCopy')}</button>
