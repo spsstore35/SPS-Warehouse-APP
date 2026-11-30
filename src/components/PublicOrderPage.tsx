@@ -30,33 +30,35 @@ async function call(body: unknown): Promise<any> {
 }
 
 
-// Copy that works everywhere: Clipboard API first, then the legacy textarea +
-// execCommand path for browsers and in-app webviews that block it. Returns
-// false only when both fail.
+// Copy that works everywhere. The legacy textarea + execCommand path runs
+// FIRST and synchronously inside the tap, so it keeps the user activation
+// that iOS Safari drops across an await. The Clipboard API is the fallback.
+// Returns false only when both fail - some in-app webviews report success
+// without copying, so callers also offer the number as selectable text.
 async function copyText(text: string): Promise<boolean> {
-  try {
-    if (window.isSecureContext && navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) { /* fall back below */ }
   try {
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
     ta.style.position = 'fixed';
-    ta.style.top = '-9999px';
-    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.focus();
     ta.select();
     ta.setSelectionRange(0, text.length);
     const ok = document.execCommand('copy');
     ta.remove();
-    return ok;
-  } catch (_) {
-    return false;
-  }
+    if (ok) return true;
+  } catch (_) { /* try the Clipboard API below */ }
+  try {
+    if (window.isSecureContext && navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) { /* no programmatic copy in this browser */ }
+  return false;
 }
 
 type Lang = 'ar' | 'en';
@@ -263,10 +265,20 @@ export const PublicOrderPage: React.FC = () => {
   };
 
   const [copied, setCopied] = useState(false);
+  const instaNumRef = useRef<HTMLInputElement | null>(null);
   const copyInstapay = async () => {
     if (await copyText(INSTAPAY_NUMBER)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } else {
+      // This browser won't copy for us: select the number so the phone
+      // pops its own Copy option on the selected text.
+      const el = instaNumRef.current;
+      if (el) {
+        el.focus();
+        el.select();
+        el.setSelectionRange(0, el.value.length);
+      }
     }
   };
   const CopyInstaBtn = (
@@ -301,7 +313,7 @@ export const PublicOrderPage: React.FC = () => {
               <>
                 <div className="font-black text-base">{t('next')}</div>
                 <div className="rounded-xl bg-white/70 border p-2 text-sm space-y-1" style={{ borderColor: GOLD }}>
-                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b>{CopyInstaBtn}</span></div>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><input ref={instaNumRef} readOnly dir="ltr" value={INSTAPAY_NUMBER} aria-label={t('instaNum')} onFocus={(e) => e.target.select()} className="text-base font-bold bg-transparent outline-none w-[7.2rem] cursor-text" />{CopyInstaBtn}</span></div>
                         <div className="flex items-center justify-between gap-2"><span>{t('instaName')}</span><b dir="ltr">{INSTAPAY_NAME}</b></div>
                       </div>
                 <ol className="list-decimal ms-5 space-y-1">
@@ -470,7 +482,7 @@ export const PublicOrderPage: React.FC = () => {
                       <div className="font-bold">{t('instaTitle')}</div>
                       <div>{withWa(t('instaText', { a: money(required), w: '\u0000' }))}</div>
                       <div className="rounded-xl bg-white/70 border p-2 text-sm space-y-1" style={{ borderColor: GOLD }}>
-                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><b dir="ltr" className="text-base">{INSTAPAY_NUMBER}</b>{CopyInstaBtn}</span></div>
+                        <div className="flex items-center justify-between gap-2"><span>{t('instaNum')}</span><span className="flex items-center gap-2"><input ref={instaNumRef} readOnly dir="ltr" value={INSTAPAY_NUMBER} aria-label={t('instaNum')} onFocus={(e) => e.target.select()} className="text-base font-bold bg-transparent outline-none w-[7.2rem] cursor-text" />{CopyInstaBtn}</span></div>
                         <div className="flex items-center justify-between gap-2"><span>{t('instaName')}</span><b dir="ltr">{INSTAPAY_NAME}</b></div>
                       </div>
                     </div>
