@@ -3,6 +3,7 @@
     { "source": "/website", "destination": "https://sps-store.vercel.app/website" },
     { "source": "/website/", "destination": "https://sps-store.vercel.app/website/" },
     { "source": "/website/:path*", "destination": "https://sps-store.vercel.app/website/:path*" },
-    { "source": "/order", "destination": "/index.html" }
+    { "source": "/order", "destination": "/index.html" },
+    { "source": "/order/", "destination": "/index.html" }
   ]
 }
