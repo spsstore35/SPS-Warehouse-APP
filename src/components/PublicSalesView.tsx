@@ -43,8 +43,12 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   const [ordersOpen, setOrdersOpen] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [orderFilter, setOrderFilter] = useState<'all' | 'waiting' | 'paid'>('all');
-  const [copied, setCopied] = useState(false);
-  const link = `${window.location.origin}/order`;
+  const [copied, setCopied] = useState('');
+  const [picker, setPicker] = useState<null | 'copy' | 'preview'>(null);
+  const publicLinks = [
+    { key: 'order', label: 'Order form', url: `${window.location.origin}/order` },
+    { key: 'website', label: 'Store website', url: `${window.location.origin}/website` },
+  ];
 
   const load = useCallback(async () => {
     // Graceful while the visibility migration is not applied yet: fall back to the
@@ -174,22 +178,54 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
         <div className="flex items-center gap-2 font-bold text-slate-900">
           <Link2 className="w-5 h-5 text-indigo-600" /> Public order link
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <code className="text-xs bg-slate-100 rounded-lg px-2 py-1.5 break-all">{link}</code>
+        <div className="space-y-1.5">
+          {publicLinks.map((l) => (
+            <div key={l.key} className="flex flex-wrap gap-2 items-center">
+              <span className="text-[11px] font-bold text-slate-500 w-24 shrink-0">{l.label}</span>
+              <code className="text-xs bg-slate-100 rounded-lg px-2 py-1.5 break-all">{l.url}</code>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2">
           <button
             className="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-900 text-white flex items-center gap-1"
-            onClick={() => {
-              navigator.clipboard?.writeText(link);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
+            onClick={() => setPicker(picker === 'copy' ? null : 'copy')}
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} Copy
           </button>
-          <a className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 flex items-center gap-1" href={link} target="_blank" rel="noreferrer">
+          <button
+            className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 flex items-center gap-1"
+            onClick={() => setPicker(picker === 'preview' ? null : 'preview')}
+          >
             <ExternalLink className="w-3.5 h-3.5" /> Preview
-          </a>
+          </button>
         </div>
+        {picker && (
+          <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            {publicLinks.map((l) =>
+              picker === 'copy' ? (
+                <button
+                  key={l.key}
+                  className="w-full text-left px-3 py-2.5 text-sm font-semibold flex items-center justify-between gap-2 active:bg-slate-50"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(l.url);
+                    setCopied(l.key);
+                    setPicker(null);
+                    setTimeout(() => setCopied(''), 1500);
+                  }}
+                >
+                  <span>{l.label}</span>
+                  {copied === l.key ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4 text-slate-400" />}
+                </button>
+              ) : (
+                <a key={l.key} className="w-full px-3 py-2.5 text-sm font-semibold flex items-center justify-between gap-2 active:bg-slate-50" href={l.url} target="_blank" rel="noreferrer">
+                  <span>{l.label}</span>
+                  <ExternalLink className="w-4 h-4 text-slate-400" />
+                </a>
+              )
+            )}
+          </div>
+        )}
         {canManage ? (
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={ordersOpen} onChange={(e) => saveOpen(e.target.checked)} />
