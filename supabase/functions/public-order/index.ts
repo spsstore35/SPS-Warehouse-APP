@@ -80,8 +80,11 @@ Deno.serve(async (req) => {
 
   if (body.action === 'list') {
     if ((await since('ip', addr, 1)) > 60) return json({ error: 'rate' }, 429);
+    // surface: 'store' (the /website storefront) or 'order' (the /order form, default).
+    // Hidden items are filtered SERVER-SIDE here, so they never reach the public bundle.
+    const surface = body.surface === 'store' ? 'store' : 'order';
     const { data: st } = await admin.from('sale_settings').select('orders_open').eq('id', 1).single();
-    const { data: open } = await admin.from('public_sale_items').select('product_id, required_pct, sort, size_chart_url').eq('is_open', true).order('sort');
+    const { data: open } = await admin.from('public_sale_items').select('product_id, required_pct, sort, size_chart_url').eq('is_open', true).eq(surface === 'store' ? 'show_in_store' : 'show_in_order', true).order('sort');
     if (!open || open.length === 0) return json({ open: Boolean(st?.orders_open), items: [] });
     const ids = open.map((o) => o.product_id);
     const { data: prods } = await admin.from('products').select('id, name, price, image_url, description').in('id', ids).eq('status', 'active');
