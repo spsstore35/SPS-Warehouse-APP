@@ -39,6 +39,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   const [reqPct, setReqPct] = useState(100);
   const [reqNote, setReqNote] = useState('');
   const [items, setItems] = useState<Record<string, SaleItem>>({});
+  const [visCols, setVisCols] = useState(true);
   const [ordersOpen, setOrdersOpen] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [orderFilter, setOrderFilter] = useState<'all' | 'waiting' | 'paid'>('all');
@@ -46,10 +47,16 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   const link = `${window.location.origin}/order`;
 
   const load = useCallback(async () => {
-    const [a, b] = await Promise.all([
-      supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url,show_in_order,show_in_store'),
-      supabase.from('sale_settings').select('orders_open').eq('id', 1).maybeSingle(),
-    ]);
+    // Graceful while the visibility migration is not applied yet: fall back to the
+    // old column set and hide the Order form / Store toggles instead of breaking.
+    let a = await supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url,show_in_order,show_in_store');
+    if (a.error) {
+      setVisCols(false);
+      a = await supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url') as typeof a;
+    } else {
+      setVisCols(true);
+    }
+    const b = await supabase.from('sale_settings').select('orders_open').eq('id', 1).maybeSingle();
     const map: Record<string, SaleItem> = {};
     (a.data || []).forEach((r: any) => (map[r.product_id] = r));
     setItems(map);
@@ -64,7 +71,9 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
     const cur = items[productId] || { product_id: productId, is_open: false, required_pct: 100, show_in_order: true, show_in_store: true };
     const next = { ...cur, ...patch };
     setItems((p) => ({ ...p, [productId]: next }));
-    const { error } = await supabase.from('public_sale_items').upsert({ ...next, updated_at: new Date().toISOString() });
+    const payload: Record<string, unknown> = { ...next, updated_at: new Date().toISOString() };
+    if (!visCols) { delete payload.show_in_order; delete payload.show_in_store; }
+    const { error } = await supabase.from('public_sale_items').upsert(payload);
     if (error) {
       onShowToast('Could not save: ' + error.message);
       load();
@@ -384,6 +393,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                   return (
                     <div key={p.id} className="flex items-center gap-3 py-2 text-sm">
                       <input type="checkbox" className="w-5 h-5" checked={Boolean(it?.is_open)} onChange={(e) => saveItem(p.id, { is_open: e.target.checked })} />
+                      {visCols && (
                       <div className="flex flex-col gap-1 shrink-0" title="Where this item appears">
                         <label className="flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer">
                           <input type="checkbox" className="w-4 h-4" checked={it?.show_in_order ?? true} onChange={(e) => saveItem(p.id, { show_in_order: e.target.checked })} />
@@ -394,6 +404,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                           Store
                         </label>
                       </div>
+                      )}
                       {thumb ? (
                         <img src={thumb} alt="" className="w-12 h-12 rounded-lg object-cover bg-slate-100 shrink-0" loading="lazy" />
                       ) : (
