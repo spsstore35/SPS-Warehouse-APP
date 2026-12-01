@@ -185,7 +185,7 @@ export const PublicOrderPage: React.FC = () => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
   useEffect(() => {
-    call({ action: 'list' }).then(({ ok, data }) => {
+    call({ action: 'list', surface: 'order' }).then(({ ok, data }) => {
       if (!ok) return setLoadErr(true);
       setOpen(Boolean(data.open));
       setItems((data.items || []).map((i: any) => ({ ...i, images: imagesOf(i.image) })));
