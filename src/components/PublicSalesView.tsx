@@ -401,7 +401,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                         </label>
                         <label className="flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer">
                           <input type="checkbox" className="w-4 h-4" checked={it?.show_in_store ?? true} onChange={(e) => saveItem(p.id, { show_in_store: e.target.checked })} />
-                          Store
+                          Store website
                         </label>
                       </div>
                       )}
