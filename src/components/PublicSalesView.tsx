@@ -422,7 +422,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
       {canManage && (
       <div className="bg-white border border-slate-200 rounded-2xl p-4">
         <div className="font-bold text-slate-900 mb-1">Items on the public page</div>
-        <p className="text-xs text-slate-500 mb-2">Tick an item to open it for customers, then pick where it appears: Order form, Store website and/or Store POS. Choose how much of the price they must pay first.</p>
+        <p className="text-xs text-slate-500 mb-2">Tick an item to open it for customers, then pick where it appears: Order form and/or Store website. Store POS works on its own: tick it to show the item in the POS even if it is not opened for customers. Choose how much of the price they must pay first.</p>
         {!loaded && <div className="text-sm text-slate-500">Loading…</div>}
         <div className="space-y-4">
           {groups.map((g) => (
