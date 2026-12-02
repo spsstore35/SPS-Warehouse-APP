@@ -427,47 +427,57 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                   const it = items[p.id];
                   const thumb = (p.images && p.images[0]) || p.image;
                   return (
-                    <div key={p.id} className="flex items-center gap-3 py-2 text-sm">
-                      <input type="checkbox" className="w-5 h-5" checked={Boolean(it?.is_open)} onChange={(e) => saveItem(p.id, { is_open: e.target.checked })} />
-                      {visCols && (
-                      <div className="flex flex-col gap-1 shrink-0" title="Where this item appears">
-                        <label className="flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer">
-                          <input type="checkbox" className="w-4 h-4" checked={it?.show_in_order ?? true} onChange={(e) => saveItem(p.id, { show_in_order: e.target.checked })} />
-                          Order form
-                        </label>
-                        <label className="flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer">
-                          <input type="checkbox" className="w-4 h-4" checked={it?.show_in_store ?? true} onChange={(e) => saveItem(p.id, { show_in_store: e.target.checked })} />
-                          Store website
-                        </label>
-                      </div>
-                      )}
-                      {thumb ? (
-                        <img src={thumb} alt="" className="w-12 h-12 rounded-lg object-cover bg-slate-100 shrink-0" loading="lazy" />
-                      ) : (
-                        <div className="w-12 h-12 rounded-lg bg-slate-100 shrink-0" />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold truncate">{p.name}</div>
-                        <div className="text-xs text-slate-500">{money(p.price || 0)}</div>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <label className="text-[11px] font-bold text-indigo-700 cursor-pointer">
-                            {uploading === p.id ? 'Uploading…' : it?.size_chart_url ? 'Change size chart' : '+ Size chart'}
-                            <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadChart(p.id, f); e.target.value = ''; }} />
-                          </label>
-                          {it?.size_chart_url && (
-                            <button type="button" className="text-[11px] font-bold text-red-600" onClick={() => saveItem(p.id, { size_chart_url: null })}>Remove</button>
-                          )}
+                    <div key={p.id} className="py-3 text-sm">
+                      <div className="flex items-center gap-3">
+                        <input type="checkbox" className="w-5 h-5 shrink-0" checked={Boolean(it?.is_open)} onChange={(e) => saveItem(p.id, { is_open: e.target.checked })} />
+                        {thumb ? (
+                          <img src={thumb} alt="" className="w-14 h-14 rounded-lg object-cover bg-slate-100 shrink-0" loading="lazy" />
+                        ) : (
+                          <div className="w-14 h-14 rounded-lg bg-slate-100 shrink-0" />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="font-semibold leading-snug break-words">{p.name}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">{money(p.price || 0)}</div>
                         </div>
                       </div>
-                      <select
-                        className="border border-slate-300 rounded-lg text-xs px-2 py-1"
-                        value={it?.required_pct ?? 100}
-                        onChange={(e) => saveItem(p.id, { required_pct: Number(e.target.value) })}
-                      >
-                        <option value={100}>Pay 100%</option>
-                        <option value={70}>Pay 70%</option>
-                        <option value={50}>Pay 50%</option>
-                      </select>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 pl-8">
+                        {visCols && (
+                          <>
+                            <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer" title="Show on the public order form">
+                              <input type="checkbox" className="w-4 h-4" checked={it?.show_in_order ?? true} onChange={(e) => saveItem(p.id, { show_in_order: e.target.checked })} />
+                              Order form
+                            </label>
+                            <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer" title="Show on the store website">
+                              <input type="checkbox" className="w-4 h-4" checked={it?.show_in_store ?? true} onChange={(e) => saveItem(p.id, { show_in_store: e.target.checked })} />
+                              Store website
+                            </label>
+                          </>
+                        )}
+                        <select
+                          className="border border-slate-300 rounded-lg text-xs px-2 py-1.5"
+                          value={it?.required_pct ?? 100}
+                          onChange={(e) => saveItem(p.id, { required_pct: Number(e.target.value) })}
+                        >
+                          <option value={100}>Pay 100%</option>
+                          <option value={70}>Pay 70%</option>
+                          <option value={50}>Pay 50%</option>
+                        </select>
+                        {it?.size_chart_url ? (
+                          <>
+                            <label className="text-[11px] font-bold text-indigo-700 cursor-pointer">
+                              {uploading === p.id ? 'Uploading…' : 'Change size chart'}
+                              <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadChart(p.id, f); e.target.value = ''; }} />
+                            </label>
+                            <button type="button" className="text-[11px] font-bold text-red-600" onClick={() => saveItem(p.id, { size_chart_url: null })}>Remove</button>
+                          </>
+                        ) : (
+                          <label className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-indigo-700 cursor-pointer" title="Add a size chart for this item">
+                            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-current leading-none text-[10px]">+</span>
+                            {uploading === p.id ? 'Uploading…' : 'Add size chart'}
+                            <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadChart(p.id, f); e.target.value = ''; }} />
+                          </label>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
