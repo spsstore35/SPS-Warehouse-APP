@@ -50,6 +50,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   const publicLinks = [
     { key: 'order', label: 'Order form', url: `${window.location.origin}/order` },
     { key: 'website', label: 'Store website', url: `${window.location.origin}/website` },
+    { key: 'pos', label: 'POS', url: 'https://sps-pos.vercel.app' },
   ];
 
   const load = useCallback(async () => {
