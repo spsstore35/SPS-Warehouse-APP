@@ -462,7 +462,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                           <option value={70}>Pay 70%</option>
                           <option value={50}>Pay 50%</option>
                         </select>
-                        {it?.size_chart_url && (
+                        {it?.size_chart_url ? (
                           <>
                             <label className="text-[11px] font-bold text-indigo-700 cursor-pointer">
                               {uploading === p.id ? 'Uploading…' : 'Change size chart'}
@@ -470,6 +470,12 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                             </label>
                             <button type="button" className="text-[11px] font-bold text-red-600" onClick={() => saveItem(p.id, { size_chart_url: null })}>Remove</button>
                           </>
+                        ) : (
+                          <label className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-indigo-700 cursor-pointer" title="Add a size chart for this item">
+                            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-current leading-none text-[10px]">+</span>
+                            {uploading === p.id ? 'Uploading…' : 'Add size chart'}
+                            <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadChart(p.id, f); e.target.value = ''; }} />
+                          </label>
                         )}
                       </div>
                     </div>
