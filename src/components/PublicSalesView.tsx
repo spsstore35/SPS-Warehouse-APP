@@ -29,6 +29,7 @@ interface SaleItem {
   size_chart_url?: string | null;
   show_in_order?: boolean;
   show_in_store?: boolean;
+  show_in_pos?: boolean;
 }
 
 const money = (n: number) => `${Math.round(n * 100) / 100} EGP`;
@@ -40,6 +41,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   const [reqNote, setReqNote] = useState('');
   const [items, setItems] = useState<Record<string, SaleItem>>({});
   const [visCols, setVisCols] = useState(true);
+  const [posCol, setPosCol] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [orderFilter, setOrderFilter] = useState<'all' | 'waiting' | 'paid'>('all');
@@ -53,7 +55,9 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   const load = useCallback(async () => {
     // Graceful while the visibility migration is not applied yet: fall back to the
     // old column set and hide the Order form / Store toggles instead of breaking.
-    let a = await supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url,show_in_order,show_in_store');
+    let a = await supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url,show_in_order,show_in_store,show_in_pos');
+    setPosCol(!a.error);
+    if (a.error) a = await supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url,show_in_order,show_in_store') as typeof a;
     if (a.error) {
       setVisCols(false);
       a = await supabase.from('public_sale_items').select('product_id,is_open,required_pct,size_chart_url') as typeof a;
@@ -72,11 +76,12 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
   }, [load]);
 
   const saveItem = async (productId: string, patch: Partial<SaleItem>) => {
-    const cur = items[productId] || { product_id: productId, is_open: false, required_pct: 100, show_in_order: true, show_in_store: true };
+    const cur = items[productId] || { product_id: productId, is_open: false, required_pct: 100, show_in_order: true, show_in_store: true, show_in_pos: false };
     const next = { ...cur, ...patch };
     setItems((p) => ({ ...p, [productId]: next }));
     const payload: Record<string, unknown> = { ...next, updated_at: new Date().toISOString() };
     if (!visCols) { delete payload.show_in_order; delete payload.show_in_store; }
+    if (!posCol) delete payload.show_in_pos;
     const { error } = await supabase.from('public_sale_items').upsert(payload);
     if (error) {
       onShowToast('Could not save: ' + error.message);
@@ -416,7 +421,7 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
       {canManage && (
       <div className="bg-white border border-slate-200 rounded-2xl p-4">
         <div className="font-bold text-slate-900 mb-1">Items on the public page</div>
-        <p className="text-xs text-slate-500 mb-2">Tick an item to open it for customers, then pick where it appears: Order form and/or Store. Choose how much of the price they must pay first.</p>
+        <p className="text-xs text-slate-500 mb-2">Tick an item to open it for customers, then pick where it appears: Order form, Store website and/or Store POS. Choose how much of the price they must pay first.</p>
         {!loaded && <div className="text-sm text-slate-500">Loading…</div>}
         <div className="space-y-4">
           {groups.map((g) => (
@@ -451,6 +456,12 @@ export const PublicSalesView: React.FC<Props> = ({ products, categories, booking
                               <input type="checkbox" className="w-4 h-4" checked={it?.show_in_store ?? true} onChange={(e) => saveItem(p.id, { show_in_store: e.target.checked })} />
                               Store website
                             </label>
+                            {posCol && (
+                              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer" title="Show in the Store POS (cashier) sell list">
+                                <input type="checkbox" className="w-4 h-4" checked={it?.show_in_pos ?? false} onChange={(e) => saveItem(p.id, { show_in_pos: e.target.checked })} />
+                                Store POS
+                              </label>
+                            )}
                           </>
                         )}
                         <select
