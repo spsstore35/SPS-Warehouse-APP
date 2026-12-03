@@ -8,3 +8,7 @@ if (window.location.pathname.replace(/\/+$/, '') === '/order') {
 } else {
   import('./App.tsx').then(({ default: App }) => root.render(<App />));
 }
+
+if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => { /* app works without it */ }); });
+}

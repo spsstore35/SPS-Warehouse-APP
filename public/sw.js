@@ -5,6 +5,12 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
+// Network only on purpose: warehouse data must always be live. This handler just lets browsers treat the app as installable.
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(fetch(event.request));
+});
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
