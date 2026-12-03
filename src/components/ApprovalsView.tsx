@@ -36,6 +36,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { supabase as pwSupabase } from '../services/supabaseClient';
 import { isFullAccessAdmin, isUserAdmin, normalizePhoneNumber, normalizeRole, normalizeUsername } from '../utils/security';
 
 interface ApprovalsViewProps {
@@ -108,6 +109,9 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
 
   const [activeTab, setActiveTab] = useState<'stock' | 'staff' | 'items'>(effectiveInitialTab);
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
+  // Password status (full admin only): active = set their own password, temp = signed in but still on the temporary one, never = not signed in yet.
+  const [pwStatus, setPwStatus] = useState<Record<string, 'active' | 'temp' | 'never'>>({});
+  const [pwFilter, setPwFilter] = useState<'all' | 'active' | 'pending'>('all');
   const [staffStatusFilter, setStaffStatusFilter] = useState<'all' | 'pending' | 'active'>('all');
   const [staffRoleFilter, setStaffRoleFilter] = useState<'all' | 'full_admin' | 'admin' | 'worker' | 'leader'>('all');
   const [staffSearch, setStaffSearch] = useState('');
@@ -329,6 +333,20 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
     return requests.filter((r) => toDateKey(r.createdAt) === selectedStockDate).length;
   }, [requests, selectedStockDate]);
 
+  const canSeePw = isFullAccessAdmin(currentUser, users);
+  React.useEffect(() => {
+    if (!canSeePw) return;
+    let off = false;
+    pwSupabase.rpc('admin_password_status').then(({ data, error }) => {
+      if (off || error || !Array.isArray(data)) return;
+      const m: Record<string, 'active' | 'temp' | 'never'> = {};
+      (data as { user_id: string; must_change: boolean | null; last_sign_in_at: string | null }[]).forEach((r) => {
+        m[r.user_id] = r.must_change === true ? (r.last_sign_in_at ? 'temp' : 'never') : 'active';
+      });
+      setPwStatus(m);
+    });
+    return () => { off = true; };
+  }, [canSeePw, users.length]);
   const pendingUsers = users.filter((u) => u.status === 'pending');
 
   // Include all accounts with currentUser always present and sorted right at the top
@@ -358,6 +376,12 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
       // Status filtering (all / pending / active)
       if (staffStatusFilter === 'pending' && u.status !== 'pending') return false;
       if (staffStatusFilter === 'active' && u.status !== 'active') return false;
+      if (canSeePw && pwFilter !== 'all') {
+        const st = pwStatus[u.id];
+        if (!st) return false;
+        if (pwFilter === 'active' && st !== 'active') return false;
+        if (pwFilter === 'pending' && st === 'active') return false;
+      }
 
       // Role filtering (all / full_admin / admin / worker / leader)
       if (staffRoleFilter === 'worker') {
@@ -397,7 +421,7 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
 
       return true;
     });
-  }, [allStaffUsers, staffStatusFilter, staffRoleFilter, staffSearch, users]);
+  }, [allStaffUsers, staffStatusFilter, staffRoleFilter, staffSearch, users, pwFilter, pwStatus, canSeePw]);
 
   const handleConfirmReject = (requestId: string) => {
     onReject(requestId, rejectNote.trim() || undefined);
@@ -916,6 +940,31 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
             </div>
           )}
 
+          {canSeePw && Object.keys(pwStatus).length > 0 && (() => {
+            const sts = allStaffUsers.map((u) => pwStatus[u.id]).filter(Boolean);
+            const nA = sts.filter((x) => x === 'active').length;
+            const nT = sts.filter((x) => x === 'temp').length;
+            const nN = sts.filter((x) => x === 'never').length;
+            const chip = (k: 'all' | 'active' | 'pending', label: string, cls: string) => (
+              <button type="button" onClick={() => setPwFilter(pwFilter === k ? 'all' : k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${pwFilter === k ? cls : 'bg-white border border-slate-200 text-slate-700'}`}>{label}</button>
+            );
+            return (
+              <div id="pw-status-strip" className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
+                <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Passwords</div>
+                <div className="grid grid-cols-3 gap-2 text-center mb-2">
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 py-2"><div className="text-lg font-black text-emerald-800">{nA}</div><div className="text-[10px] font-bold text-emerald-800">Active (own password)</div></div>
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 py-2"><div className="text-lg font-black text-amber-800">{nT}</div><div className="text-[10px] font-bold text-amber-800">Logged in, still temporary</div></div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 py-2"><div className="text-lg font-black text-slate-700">{nN}</div><div className="text-[10px] font-bold text-slate-600">Never logged in</div></div>
+                </div>
+                <div className="flex gap-2 overflow-x-auto">
+                  {chip('active', `Active (${nA})`, 'bg-emerald-600 text-white')}
+                  {chip('pending', `Pending (${nT + nN})`, 'bg-amber-500 text-slate-950')}
+                  {pwFilter !== 'all' && <button type="button" onClick={() => setPwFilter('all')} className="text-xs underline text-slate-500 whitespace-nowrap">Show all</button>}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Staff Sub-filter tabs + Search Bar */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 p-1 bg-white border border-slate-200 rounded-xl self-start sm:self-auto overflow-x-auto max-w-full shadow-sm">
@@ -1272,6 +1321,11 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-sm font-bold text-slate-900">{user.name}</h4>
+                          {canSeePw && pwStatus[user.id] && (
+                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${pwStatus[user.id] === 'active' ? 'bg-emerald-100 text-emerald-800' : pwStatus[user.id] === 'temp' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                              {pwStatus[user.id] === 'active' ? 'Own password' : pwStatus[user.id] === 'temp' ? 'Temporary password' : 'Never logged in'}
+                            </span>
+                          )}
                           {isCurrentUser && (
                             <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 border border-slate-700 shadow-xs">
                               You (Current Account)
