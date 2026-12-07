@@ -36,6 +36,7 @@ import {
 import {
   clearLegacyLocalEntityCaches,
 } from './utils/storage';
+import { useIdleSignOut, markIdleSignOut } from './utils/idleSignOut';
 import { DEFAULT_STAGE_KEYS, getStageMeta, inferDefaultWorkflowType, batchJoinBlockReason, firstWorkingStage, batchVariantParts, addToBatchBreakdown } from './utils/sourcing';
 import { getEffectiveProductOffer } from './utils/offers';
 import { getScoutFare2Meta, isCoreScoutFare2 } from './utils/scoutFera2';
@@ -1103,6 +1104,14 @@ export default function App() {
     setCurrentUser(null);
     setActiveView('inventory');
   };
+
+  // Nobody stays signed in on an open tablet: 30 minutes with no activity signs out.
+  // The login screen explains why, so it does not look like a crash.
+  const handleIdleSignOut = () => {
+    markIdleSignOut();
+    handleLogout();
+  };
+  useIdleSignOut(Boolean(currentUser), handleIdleSignOut);
 
   // Product CRUD (Persisted to Supabase)
   const handleSaveProduct = async (product: Product) => {

@@ -1,6 +1,7 @@
 import { PhoneField } from './PhoneField';
 import { DEFAULT_PHONE_COUNTRY, validatePhone } from '../utils/phoneCountries';
-import React, { useState } from 'react';
+import { IDLE_SIGNOUT_FLAG, IDLE_SIGNOUT_MINUTES } from '../utils/idleSignOut';
+import React, { useEffect, useState } from 'react';
 import { User, Role } from '../types/inventory';
 import {
   Warehouse,
@@ -34,7 +35,20 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [idleNotice, setIdleNotice] = useState('');
   const [pendingAccountInfo, setPendingAccountInfo] = useState<User | null>(null);
+
+  // If the app signed this person out for being idle, say so once on the login screen.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(IDLE_SIGNOUT_FLAG)) {
+        sessionStorage.removeItem(IDLE_SIGNOUT_FLAG);
+        setIdleNotice(`Signed out after ${IDLE_SIGNOUT_MINUTES} minutes with no activity. Sign in again to continue.`);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   // Sign up form state
   const [signUpName, setSignUpName] = useState('');
@@ -209,6 +223,12 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
 
       {/* Main Card */}
       <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl shadow-xl p-6 sm:p-8">
+        {idleNotice && (
+          <div className="mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-semibold flex items-start gap-2">
+            <Clock className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <span>{idleNotice}</span>
+          </div>
+        )}
         {/* Toggle between Sign In and Sign Up */}
         <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 mb-6">
           <button
