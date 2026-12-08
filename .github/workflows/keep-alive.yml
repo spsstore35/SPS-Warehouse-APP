@@ -1,0 +1,72 @@
+name: Keep-alive (database)
+
+# Supabase pauses a project after about a week with no database activity.
+# This job runs a real read against the project every 12 hours so the SPS
+# database never goes idle. It writes nothing: one column, one row.
+#
+# The key used here is the public anon key (role "anon"), the same one the
+# website ships to browsers. It is stored as a repository variable, not a
+# secret, because it is public by design. Never put service_role here.
+
+on:
+  schedule:
+    # 01:17 and 13:17 UTC = 03:17 and 15:17 Cairo time, every 12 hours.
+    - cron: '17 1,13 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  read-one-row:
+    name: Read one row
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query Postgres through PostgREST
+        env:
+          SUPABASE_URL: https://tvlfxyfbyhotqgigurec.supabase.co
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          set -uo pipefail
+
+          if [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            {
+              echo "### Keep-alive FAILED"
+              echo ""
+              echo "The repository variable \`SUPABASE_ANON_KEY\` is missing or empty."
+              echo "Set it in Settings > Secrets and variables > Actions > Variables."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::SUPABASE_ANON_KEY is missing"
+            exit 1
+          fi
+
+          code=$(curl -sS --max-time 30 -o body.json -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/pos_categories?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY") || code=000
+
+          rows=$(jq 'if type == "array" then length else 0 end' body.json 2>/dev/null || echo 0)
+          echo "HTTP $code, rows $rows"
+
+          if [ "$code" != "200" ] || [ "$rows" -lt 1 ]; then
+            {
+              echo "### Keep-alive FAILED"
+              echo ""
+              echo "- HTTP status: \`$code\`"
+              echo "- Rows returned: \`$rows\`"
+              echo "- When: $(date -u '+%Y-%m-%d %H:%M UTC')"
+              echo "- Response body: \`$(head -c 400 body.json 2>/dev/null | tr -d '\n')\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Database read failed (HTTP $code, rows $rows)"
+            exit 1
+          fi
+
+          {
+            echo "### Keep-alive OK"
+            echo ""
+            echo "Read one row from \`public.pos_categories\` at $(date -u '+%Y-%m-%d %H:%M UTC')."
+          } >> "$GITHUB_STEP_SUMMARY"
