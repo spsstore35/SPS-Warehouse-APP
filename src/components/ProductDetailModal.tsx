@@ -224,6 +224,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <img
                     src={allImages[activeImageIdx]}
                     alt={product.name}
+                    width={800}
+                    height={600}
+                    fetchPriority="high"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-300"
                   />
                 ) : (
@@ -279,7 +283,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           : 'border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <img src={imgUrl} alt="" className="w-full h-full object-cover" />
+                      <img src={imgUrl} alt="" width={56} height={56} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>

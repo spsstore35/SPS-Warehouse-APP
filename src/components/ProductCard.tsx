@@ -15,6 +15,8 @@ interface ProductCardProps {
   onDeleteProduct?: (product: Product) => void;
   onApproveProduct?: (productId: string) => void;
   onOpenBooking?: (product: Product) => void;
+  /** Cards visible when the catalog opens stay eager; the first one is the main image of the page. */
+  priority?: 'main' | 'eager';
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -28,6 +30,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onDeleteProduct,
   onApproveProduct,
   onOpenBooking,
+  priority,
 }) => {
   const [imageError, setImageError] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
@@ -91,6 +94,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             alt={product.name}
             onError={() => setImageError(true)}
             referrerPolicy="no-referrer"
+            width={800}
+            height={600}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority === 'main' ? 'high' : undefined}
+            decoding="async"
             className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
               isPending ? 'grayscale-[25%] opacity-90' : ''
             }`}
