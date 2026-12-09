@@ -372,7 +372,7 @@ export const PublicOrderPage: React.FC = () => {
                       <div className="flex gap-3">
                         <button type="button" className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-xl overflow-hidden bg-slate-100 shrink-0"
                           onClick={() => it.images.length && setLight({ images: it.images, start: 0, title: it.name })} aria-label={t('enlarge')}>
-                          {it.images[0] ? <img src={it.images[0]} alt={it.name} className="w-full h-full object-cover" /> : null}
+                          {it.images[0] ? <img src={it.images[0]} alt={it.name} width={800} height={600} loading="lazy" decoding="async" className="w-full h-full object-cover" /> : null}
                           {it.images.length > 1 && <span className="absolute bottom-1 end-1 bg-black/60 text-white text-[10px] font-bold rounded-full px-2 py-0.5">{it.images.length} {t('photos')}</span>}
                           {it.images.length > 0 && <span className="absolute top-1 start-1 bg-black/50 text-white text-[10px] rounded-full px-1.5 py-0.5">🔍</span>}
                         </button>

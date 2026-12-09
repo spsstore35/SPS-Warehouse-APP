@@ -5506,7 +5506,7 @@ export default function App() {
                   );
                 })}
 
-                {filteredProducts.map((product) => {
+                {filteredProducts.map((product, cardIndex) => {
                   const promoInfo = getEffectiveProductOffer(product, marketingOffers);
                   return (
                     <ProductCard
@@ -5515,6 +5515,7 @@ export default function App() {
                       userRole={normalizeRole(currentUser.role)}
                       canEditMedia={canEditProductMedia}
                       activeOffer={promoInfo?.offer || null}
+                      priority={cardIndex === 0 ? 'main' : cardIndex < 4 ? 'eager' : undefined}
                       onOpenDetails={(p) => setDetailProduct(p)}
                       onRequestAdjustment={(p, variant) => {
                         if (isLeader || !canRequestStockAdjustment(currentUser, users)) return;
