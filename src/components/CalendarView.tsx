@@ -261,6 +261,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const fullAccessAdmin = isFullAccessAdmin(currentUser, users);
   const myTeams = useMemo(() => getUserAssignedTeams(currentUser), [currentUser]);
 
+  // Owner's decision (17 Dec 2026): a team member's own event lands on his team's calendar
+  // immediately, with no permission or approval step. Tasks, edits and deletes keep the
+  // request/approval flow.
+  const memberSavesEventsDirectly = !isAdmin && myTeams.length > 0;
+
   const scopedItems = useMemo(
     () => items.filter((it) => canUserSeeCalendarItem(currentUser, it, users)),
     [items, currentUser, users]
@@ -789,6 +794,38 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       updatedAt: now,
     };
 
+    if (memberSavesEventsDirectly && !editingItem && nextItem.itemType === 'event') {
+      if (formIsAllTeams) {
+        setFormError('Only an admin can put an event on every team. Choose your own team.');
+        return;
+      }
+      const foreignTeams = effectiveTeams.filter((id) => !myTeams.includes(id));
+      if (foreignTeams.length > 0) {
+        setFormError(
+          `You can add events to your own team only (${myTeams
+            .map((id) => getTeamMeta(id)?.shortLabel || id)
+            .join(', ')}).`
+        );
+        return;
+      }
+      const ownTeams = effectiveTeams.length > 0 ? effectiveTeams : [myTeams[0]];
+      const ownItem: CalendarItem = {
+        ...nextItem,
+        team: ownTeams[0],
+        teams: ownTeams.length > 1 ? ownTeams : undefined,
+        isAllTeams: false,
+      };
+      onSaveItem(ownItem);
+      setSelectedDate(ownItem.startDate);
+      setIsFormOpen(false);
+      onShowToast?.(
+        `Event added to the ${ownTeams
+          .map((id) => getTeamMeta(id)?.shortLabel || id)
+          .join(' + ')} calendar — everyone in the team can see it.`
+      );
+      return;
+    }
+
     if (!isAdmin && onSubmitTeamRequest) {
       const teamLabel = formIsAllTeams
         ? 'All Teams'
@@ -1023,7 +1060,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
           >
             <CalendarPlus className="w-4 h-4" />
-            <span>{isAdmin ? 'New Event' : 'Request Event'}</span>
+            <span>New Event</span>
           </button>
         </div>
       </div>
@@ -2405,7 +2442,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   type="submit"
                   className="flex-1 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                 >
-                  {isAdmin
+                  {isAdmin || (memberSavesEventsDirectly && formType === 'event' && !editingItem)
                     ? editingItem
                       ? 'Save Changes'
                       : 'Save to Calendar'
