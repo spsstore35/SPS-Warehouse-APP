@@ -102,7 +102,7 @@ Client orders with quotation, items, deposit and payment tracking.
 The back office of the public order page. Shows items opened for public ordering, incoming public orders (pending until payment is confirmed), counts and totals. Anyone in a team can look. Managing items and marking orders paid needs the Scout Fera2 admin or full admin.
 
 ### Calendar & Tasks
-Events and tasks for the store, scout seasons (time frames), and tasks created from orders. Each item belongs to a team, several teams, or everyone. People only see items of their own team. Only the item's team admin, the creator, the assigned person or a full admin can change or delete it. A phone calendar sync is available.
+Events and tasks for the store, scout seasons (time frames), and tasks created from orders. Each item belongs to a team, several teams, or everyone. People only see items of their own team. Only the item's team admin, the creator, the assigned person or a full admin can change or delete it. A phone calendar sync is available: each team has its own subscribe link (see "Team calendar on your phone" inside the Calendar page) that a phone calendar app can add once and refresh by itself. A team member sees only his own team's link; a full admin sees every team's link plus one combined feed.
 
 ### Team Board
 Two tabs: the **board** (Upcoming, In Progress, Done) and **People & Teams** (directory with photos; tap a photo to enlarge it).
@@ -229,8 +229,9 @@ The browser only decides what to show. The **database enforces everything** (Row
 | `public-order` | The public order page: list open items, submit a pending order |
 | `notify-push` | Sends web push notifications |
 
-### Vercel server functions (`api/budgeting`)
-`status`, `verify` and `claim` for the Budgeting passcode.
+### Vercel server functions (`api/`)
+`budgeting/status`, `budgeting/verify` and `budgeting/claim` for the Budgeting passcode.
+`team-calendar` serves the per-team `.ics` feeds and tells a signed-in person which feed links he may use.
 
 ---
 
@@ -241,7 +242,7 @@ The browser only decides what to show. The **database enforces everything** (Row
 3. When the owner **merges** into `main`, **Vercel deploys the front end automatically** (about a minute). Use the package manager lock file `bun.lock`; a committed `package-lock.json` breaks the build.
 4. **Database changes** are SQL files in `supabase/migrations`. They are applied to production only after the owner's OK for that specific file, and only to the production project (ref `tvlfxyfbyhotqgigurec`). They are first tested on production inside a rolled-back transaction as each role. Order for rules that hide things: merge and deploy the app first, then apply the SQL.
 5. **Edge Functions** are deployed from Supabase (dashboard or CLI). `auth-gate` and `public-order` run with "Verify JWT" off; `admin-users` and `notify-push` with it on.
-6. **Settings** (never in the repo): Vercel environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITE_KEY`, `BUDGETING_PASSCODE`) and Supabase secrets (`ALLOWED_ORIGIN`, `TURNSTILE_SECRET_KEY`, push keys).
+6. **Settings** (never in the repo): Vercel environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITE_KEY`, `BUDGETING_PASSCODE`, `SUPABASE_SERVICE_ROLE_KEY` for the team calendar feeds, optional `CALENDAR_FEED_SECRET`) and Supabase secrets (`ALLOWED_ORIGIN`, `TURNSTILE_SECRET_KEY`, push keys).
 7. The Supabase plan is Free: no automatic restore. Take a backup before any risky SQL.
 
 ---
@@ -258,5 +259,6 @@ The browser only decides what to show. The **database enforces everything** (Row
 | `supabase/migrations/` | Database changes in date order |
 | `supabase/functions/` | Edge Functions |
 | `api/budgeting/` | Budgeting passcode server functions |
+| `api/team-calendar.js` | Per-team `.ics` calendar feeds (subscribe from a phone) |
 | `public/` | Logo, icons, country flags, service worker (`sw.js`), manifest |
 | `docs/` | This guide and the rollout notes |

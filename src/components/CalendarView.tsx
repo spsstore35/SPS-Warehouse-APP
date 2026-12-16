@@ -10,6 +10,7 @@ import {
   VALID_STORE_TEAM_IDS,
 } from '../utils/security';
 import { TeamRequestsPanel } from './TeamRequestsPanel';
+import { TeamCalendarFeeds } from './TeamCalendarFeeds';
 import {
   Calendar as CalendarIcon,
   CalendarRange,
@@ -1026,6 +1027,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Team calendar feeds: one subscribable link per team (no new page) */}
+      <TeamCalendarFeeds
+        isFullAdmin={fullAccessAdmin}
+        teams={(fullAccessAdmin ? VALID_STORE_TEAM_IDS : myTeams).map((id) => ({
+          id,
+          label: getTeamMeta(id)?.label || id,
+        }))}
+        onShowToast={onShowToast}
+      />
 
       {/* Staff Requests / Admin Approval Queue */}
       {onApproveTeamRequest && onRejectTeamRequest && (
