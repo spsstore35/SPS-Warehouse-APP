@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Notice · SPS Warehouse</title>
+    <meta name="description" content="What SPS Warehouse stores, what the Google Calendar connection reads and writes, and how to disconnect it." />
+    <link rel="icon" type="image/png" href="/sps-logo.png" />
+    <style>
+      :root {
+        --ink: #1c1b19;
+        --muted: #5f5b52;
+        --line: #e6e1d6;
+        --gold: #b8912f;
+        --paper: #fbf9f4;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+      }
+      .wrap { max-width: 780px; margin: 0 auto; padding: 0 22px; }
+      header .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+      header img { width: 30px; height: 30px; border-radius: 8px; }
+      header strong { font-size: 15px; letter-spacing: .2px; }
+      header a { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 14px; }
+      header a:hover { color: var(--ink); }
+      main { padding: 44px 0 70px; }
+      h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.3px; }
+      .updated { color: var(--muted); font-size: 14px; margin: 0 0 34px; }
+      h2 { font-size: 18px; margin: 34px 0 10px; letter-spacing: -.1px; }
+      p { margin: 0 0 14px; }
+      ul { margin: 0 0 14px; padding-left: 20px; }
+      li { margin: 0 0 7px; }
+      a { color: var(--gold); }
+      .note {
+        border-left: 3px solid var(--gold);
+        background: #fff;
+        padding: 14px 16px;
+        margin: 0 0 18px;
+        border-radius: 0 8px 8px 0;
+        font-size: 15px;
+      }
+      footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+      footer .wrap { padding-top: 18px; padding-bottom: 30px; }
+      code { background: #efeade; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <img src="/sps-logo.png" alt="" />
+        <strong>SPS Warehouse</strong>
+        <a href="/">Open the app</a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <h1>Privacy Notice</h1>
+      <p class="updated">Last updated: 17 December 2026</p>
+
+      <p>
+        SPS Warehouse is the internal app the store team uses for inventory, client bookings, the team
+        calendar, tasks and production planning. This page explains what the app keeps, and what happens
+        when an admin connects a Google Calendar account to it.
+      </p>
+
+      <h2>What the app stores</h2>
+      <ul>
+        <li>Store records: catalogue items, stock, client bookings, calendar events and tasks, team assignments, production and budget entries.</li>
+        <li>Team accounts: name, email address, role and approval state, so the right people can sign in and see their team's work.</li>
+      </ul>
+
+      <h2>The Google Calendar connection</h2>
+      <p>
+        Connecting Google Calendar is optional and only the full admin can do it. It is there so the
+        store's Google calendars and the app's team calendar stay in step.
+      </p>
+      <div class="note">
+        The connection reads calendars and events only. It does not read Gmail, Drive, Contacts or
+        anything else in the Google account.
+      </div>
+      <p><strong>What it reads:</strong> the list of calendars on the account (their names, colours and whether the account can edit them), and, for the calendars the admin chooses to map, each event's title, start and end date and time, location and description.</p>
+      <p><strong>What it writes:</strong> for a calendar the admin maps as two-way, events created or edited in the app are created or updated in that Google calendar, and an app event deleted in the app is deleted in Google too. A calendar mapped as read-only is never written to.</p>
+      <p><strong>What it keeps:</strong> the Google account's email address, an OAuth refresh token, which calendars are mapped and to which team, and the sync state (a sync token and the time of the last sync). Events pulled from Google are stored in the app's own calendar table with their Google event id, so a later sync can update or remove them.</p>
+      <p>
+        Each mapped calendar is given a visibility: one team, all teams, or the full admin only. Events
+        imported from Google are shown to whoever that visibility allows, and nothing is published
+        outside the app.
+      </p>
+
+      <h2>Calendar links for phones</h2>
+      <p>
+        Each team can subscribe to its calendar from a phone using a private link that contains a long
+        random token. Anyone who has that link can read that team's events, so it should be treated like
+        a password and only shared inside the team.
+      </p>
+
+      <h2>Where the data lives</h2>
+      <p>
+        The app runs on Vercel and its database is hosted by Supabase. Google Calendar data is exchanged
+        directly between the app's server and Google's Calendar API. Nothing is sold, and nothing is
+        shared with advertisers or data brokers.
+      </p>
+
+      <h2>Disconnecting</h2>
+      <p>
+        In the app, open <strong>Calendar &amp; Tasks</strong>, find the <strong>Google Calendar sync</strong>
+        card and press <strong>Disconnect</strong>. That revokes the app's access at Google, wipes the
+        stored token and turns every calendar mapping off. Events already imported into the app stay in
+        the app until they are deleted there.
+      </p>
+      <p>
+        You can also remove the app's access at any time from
+        <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.
+        The app's sync then stops working until it is connected again.
+      </p>
+
+      <h2>Removing data</h2>
+      <p>
+        To have an account, a booking or the whole connection removed, email the address below and say
+        what should go. Records are deleted from the live database; a backup copy may survive until the
+        next backup rotation.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions about this notice or about data in the app:
+        <a href="mailto:spsstore35@gmail.com">spsstore35@gmail.com</a>
+      </p>
+    </main>
+
+    <footer>
+      <div class="wrap">SPS Warehouse · <a href="/">Back to the app</a></div>
+    </footer>
+  </body>
+</html>

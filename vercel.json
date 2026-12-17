@@ -13,6 +13,14 @@
       "destination": "https://sps-store.vercel.app/website/:path*"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/privacy.html"
+    },
+    {
       "source": "/order",
       "destination": "/index.html"
     },
