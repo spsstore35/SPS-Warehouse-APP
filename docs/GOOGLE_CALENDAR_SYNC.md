@@ -45,7 +45,8 @@ it on either side deletes it on both.
 | `GOOGLE_CLIENT_ID` | yes | Google Cloud -> APIs & Services -> Credentials -> OAuth client |
 | `GOOGLE_CLIENT_SECRET` | yes | same screen |
 | `GOOGLE_REDIRECT_URI` | optional | defaults to `https://sps-warehouse.vercel.app/api/google-calendar?action=callback` |
-| `GOOGLE_SYNC_SECRET` | optional | lets a cron job call `/api/google-calendar?action=sync` with an `x-sync-secret` header |
+| `CRON_SECRET` | yes, for the schedule | the scheduled sync is authorized by this value; Vercel sends it as `Authorization: Bearer <CRON_SECRET>` |
+| `GOOGLE_SYNC_SECRET` | optional | a second bearer token, for a manual trigger from outside Vercel |
 | `CALENDAR_FEED_SECRET` | optional | reused to sign the OAuth state; defaults to the service role key |
 
 ## Database
@@ -67,14 +68,21 @@ list).
 
 ## Sync schedule
 
-Add a Vercel schedule (or a Cloudflare Worker cron, the same one used for the keep-alive)
-that calls:
+`vercel.json` carries a static schedule (`schedules.google-calendar-sync`) that calls:
 
 ```
 GET https://sps-warehouse.vercel.app/api/google-calendar?action=sync
-x-sync-secret: <GOOGLE_SYNC_SECRET>
+Authorization: Bearer <CRON_SECRET>
 ```
 
-Every 15 minutes is enough: Vercel's Hobby plan allows schedules at most once every 15
-minutes. Each run is a handful of Google API calls (incremental sync tokens), well inside
-the free Calendar API quota.
+Vercel adds that header itself once `CRON_SECRET` is set on the project, so the value
+never has to be written into the repository. Every 15 minutes is enough, and a path
+target on the Hobby plan can run every 15 minutes.
+
+The route accepts exactly two things for a sync: a request carrying the bearer secret,
+or a signed-in full admin (the "Sync now" button). It does not trust any header a
+caller can set on its own, such as `x-vercel-cron`, because anyone can send that.
+Without `CRON_SECRET` set, the schedule gets a 401 and only the button works.
+
+Each run is a handful of Google API calls (incremental sync tokens), well inside the
+free Calendar API quota.

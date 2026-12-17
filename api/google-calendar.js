@@ -6,19 +6,26 @@
 //   GET  /api/google-calendar?action=status         -> the card: connection + his calendars + what each one maps to
 //   POST /api/google-calendar?action=calendars      -> save one calendar's visibility (team / all / admins / off)
 //   POST /api/google-calendar?action=disconnect     -> forget the connection and revoke the token at Google
-//   GET  /api/google-calendar?action=sync           -> run the sync (cron with a secret, or the "Sync now" button)
+//   GET  /api/google-calendar?action=sync           -> run the sync (the schedule with its bearer secret, or the "Sync now" button)
 //
-// Who may do what: everything except ?action=callback and the cron form of ?action=sync
+// Who may do what: everything except ?action=callback and the scheduled form of ?action=sync
 // needs a signed-in full admin (the same check api/team-calendar.js uses). The sync
 // itself writes with the service role, so the app's own row-level security still
 // decides what people can see and edit.
+//
+// The scheduled sync is the only action a caller can reach without a login, and it
+// needs the bearer secret: the schedule sends "Authorization: Bearer <CRON_SECRET>"
+// (Vercel does that automatically once CRON_SECRET is set on the project), and we
+// compare it in constant time. Nothing in a request header alone can authorize it,
+// because a header a caller can set proves nothing.
 //
 // Server environment (Vercel):
 //   SUPABASE_SERVICE_ROLE_KEY  required (already set for the team calendar feeds)
 //   GOOGLE_CLIENT_ID           required, from the Google Cloud OAuth client
 //   GOOGLE_CLIENT_SECRET       required, same place
 //   GOOGLE_REDIRECT_URI        optional, defaults to <this site>/api/google-calendar?action=callback
-//   GOOGLE_SYNC_SECRET         optional, lets a cron job call ?action=sync without a login
+//   CRON_SECRET                required for the scheduled sync; Vercel sends it as a bearer token
+//   GOOGLE_SYNC_SECRET         optional, a second bearer token for a manual trigger
 //   CALENDAR_FEED_SECRET       optional, key for signing the OAuth state (defaults to the service role key)
 import crypto from 'node:crypto';
 
@@ -38,6 +45,7 @@ const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
 const GOOGLE_REDIRECT_URI = (process.env.GOOGLE_REDIRECT_URI || '').trim();
 const SYNC_SECRET = (process.env.GOOGLE_SYNC_SECRET || '').trim();
+const CRON_SECRET = (process.env.CRON_SECRET || '').trim();
 
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
@@ -893,16 +901,25 @@ async function runSync() {
   return { connected: true, ...counters, errors };
 }
 
-async function runSyncRoute(req, res) {
-  const secret = String(req.headers['x-sync-secret'] || '');
-  const secretOk =
-    Boolean(SYNC_SECRET) &&
-    secret.length === SYNC_SECRET.length &&
-    crypto.timingSafeEqual(Buffer.from(secret), Buffer.from(SYNC_SECRET));
-  // Vercel marks its own scheduled invocations with this header.
-  const fromSchedule = Boolean(req.headers['x-vercel-cron']);
+function sameSecret(given, expected) {
+  if (!expected || !given || given.length !== expected.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  } catch {
+    return false;
+  }
+}
 
-  if (!secretOk && !fromSchedule) {
+// The scheduled sync is authorized only by the bearer secret Vercel sends when
+// CRON_SECRET is set on the project. Any other caller has to be a signed-in full
+// admin, exactly like the "Sync now" button.
+async function runSyncRoute(req, res) {
+  const header = String(req.headers.authorization || '');
+  const bearer = /^Bearer\s+(.+)$/i.exec(header);
+  const token = bearer ? bearer[1].trim() : '';
+  const fromSchedule = sameSecret(token, CRON_SECRET) || sameSecret(token, SYNC_SECRET);
+
+  if (!fromSchedule) {
     const admin = await requireFullAdmin(req, res);
     if (!admin) return;
   }
