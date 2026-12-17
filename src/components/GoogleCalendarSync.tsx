@@ -102,8 +102,16 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
     if (next && !status) load(false);
   };
 
-  const connect = () => {
-    window.location.href = '/api/google-calendar?action=start';
+  const connect = async () => {
+    setBusy('connect');
+    try {
+      const payload = await callApi('/api/google-calendar?action=start');
+      if (!payload?.url) throw new Error('Google did not answer with a sign-in link.');
+      window.location.href = payload.url;
+    } catch (err: any) {
+      setError(err?.message || 'The Google sign-in could not be started.');
+      setBusy('');
+    }
   };
 
   const saveMapping = async (row: GoogleCalendarRow, value: string) => {
@@ -227,10 +235,11 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
               <button
                 type="button"
                 onClick={connect}
-                className="px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                disabled={busy === 'connect'}
+                className="px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <CalendarCheck className="w-4 h-4" />
-                <span>Connect Google Calendar</span>
+                <span>{busy === 'connect' ? 'Opening Google…' : 'Connect Google Calendar'}</span>
               </button>
             </div>
           )}

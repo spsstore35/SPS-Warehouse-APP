@@ -899,8 +899,10 @@ async function runSyncRoute(req, res) {
     Boolean(SYNC_SECRET) &&
     secret.length === SYNC_SECRET.length &&
     crypto.timingSafeEqual(Buffer.from(secret), Buffer.from(SYNC_SECRET));
+  // Vercel marks its own scheduled invocations with this header.
+  const fromSchedule = Boolean(req.headers['x-vercel-cron']);
 
-  if (!secretOk) {
+  if (!secretOk && !fromSchedule) {
     const admin = await requireFullAdmin(req, res);
     if (!admin) return;
   }
@@ -945,7 +947,9 @@ export default async function handler(req, res) {
       target.searchParams.set('include_granted_scopes', 'true');
       target.searchParams.set('scope', SCOPES.join(' '));
       target.searchParams.set('state', stateFor(String(admin.user.id)));
-      res.redirect(302, target.toString());
+      // The card asks for this with its login token and then navigates the browser here,
+      // because a plain page navigation cannot carry the Authorization header.
+      res.status(200).json({ url: target.toString() });
       return;
     }
 
