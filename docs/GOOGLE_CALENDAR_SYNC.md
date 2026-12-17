@@ -25,9 +25,14 @@ it on either side deletes it on both.
 - An item created in the app is pushed into the Google calendar of its first team that
   has a connected, writable calendar. If none of its teams has one, it stays in the app
   only.
-- Deleting an item in the app deletes its Google copy on the next sync, and deleting it
-  in Google deletes it here. A calendar that cannot be written to (a subscribed calendar,
-  for example) is view-only, and its items come back if deleted here.
+- Deleting depends on who owns the event:
+  - an event **created in the app** can be deleted in the app, and that removes the Google
+    copy too. If it is deleted in Google instead, the app keeps it and pushes it back on
+    the next sync, so a Google delete cannot remove an app-owned event;
+  - an event **created in Google** can be deleted from Google or from the app, and either
+    one removes it on both sides.
+  A calendar that cannot be written to (a subscribed calendar, for example) is view-only,
+  and its items come back if deleted here.
 - Tasks stay inside the app; only events are pushed to Google.
 - A Google event marked **private** on a calendar shared with teams is skipped, so a
   private appointment never leaks to a team. On an "Admins only" calendar it comes in.

@@ -593,7 +593,7 @@ async function listEvents(access, calendar, syncToken) {
   return { items, nextSyncToken };
 }
 
-async function pullCalendar(connection, calendar, access, nowIso, counters) {
+async function pullCalendar(connection, calendar, access, nowIso, counters, pendingDeletions) {
   let syncToken = calendar.sync_token || null;
   let result;
 
@@ -622,15 +622,27 @@ async function pullCalendar(connection, calendar, access, nowIso, counters) {
 
     if (event.status === 'cancelled') {
       if (ownId) {
-        // An event we pushed to Google and he deleted there: delete it here too.
-        await sb(`/rest/v1/calendar_events?id=eq.${encodeURIComponent(ownId)}&source=eq.sps`, { method: 'DELETE' });
+        // The app owns this event, so a delete in Google cannot remove it here:
+        // drop the link and the push step below puts it back into Google.
+        await sb(`/rest/v1/calendar_events?id=eq.${encodeURIComponent(ownId)}&source=eq.sps`, {
+          method: 'PATCH',
+          body: {
+            source_calendar_id: null,
+            source_event_id: null,
+            source_etag: null,
+            source_updated_at: null,
+            last_synced_at: null,
+          },
+        });
+        counters.restored += 1;
       } else {
+        // Google owns this one, so deleting it in Google removes it here too.
         await sb(
           `/rest/v1/calendar_events?source_calendar_id=eq.${encodeURIComponent(calendar.google_calendar_id)}&source_event_id=eq.${encodeURIComponent(event.id)}`,
           { method: 'DELETE' }
         );
+        counters.deleted += 1;
       }
-      counters.deleted += 1;
       continue;
     }
 
@@ -657,6 +669,9 @@ async function pullCalendar(connection, calendar, access, nowIso, counters) {
       }
       continue;
     }
+
+    // A delete started in the app and not yet finished at Google: do not re-import it.
+    if (pendingDeletions.has(`${calendar.google_calendar_id}|${event.id}`)) continue;
 
     // A private event on a shared calendar stays out of the teams' view.
     if (String(event.visibility || '') === 'private' && calendar.scope !== 'admins') continue;
@@ -773,6 +788,27 @@ async function pushRow(row, calendar, access, nowIso, counters) {
   counters.pushed += 1;
 }
 
+// A delete the app asked for: remove the Google copy, then forget the request.
+async function processDeletions(access, counters, errors) {
+  const rows = await sb('/rest/v1/google_event_deletions?select=*&order=created_at.asc&limit=200');
+  const pending = new Set();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    pending.add(`${row.calendar_id}|${row.event_id}`);
+    try {
+      await googleFetch(access, eventUrl(row.calendar_id, row.event_id), { method: 'DELETE' });
+      await sb(`/rest/v1/google_event_deletions?id=eq.${row.id}`, { method: 'DELETE' });
+      counters.deleted += 1;
+    } catch (error) {
+      if (error.status === 404 || error.status === 410) {
+        await sb(`/rest/v1/google_event_deletions?id=eq.${row.id}`, { method: 'DELETE' });
+      } else {
+        errors.push(`delete ${row.event_id}: ${String(error.message || error)}`);
+      }
+    }
+  }
+  return pending;
+}
+
 async function runSync() {
   if (!SB_SERVICE_KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY is missing on the server.');
   if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
@@ -780,7 +816,7 @@ async function runSync() {
   }
 
   const nowIso = new Date().toISOString();
-  const counters = { pulled: 0, pushed: 0, deleted: 0 };
+  const counters = { pulled: 0, pushed: 0, deleted: 0, restored: 0 };
   const errors = [];
 
   const connection = await activeConnection();
@@ -811,9 +847,12 @@ async function runSync() {
     if (calendar.scope === 'all') maps.all = calendar;
   }
 
+  // Deletes started in the app go to Google first, so the pull below sees them as done.
+  const pendingDeletions = await processDeletions(access, counters, errors);
+
   for (const calendar of active) {
     try {
-      await pullCalendar(connection, calendar, access, nowIso, counters);
+      await pullCalendar(connection, calendar, access, nowIso, counters, pendingDeletions);
     } catch (error) {
       errors.push(`${calendar.summary || calendar.google_calendar_id}: ${String(error.message || error)}`);
       await sb(`/rest/v1/google_calendars?id=eq.${calendar.id}`, {

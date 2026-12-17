@@ -667,10 +667,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const triggerDeleteCalendarItem = (item: CalendarItem) => {
-    if (item.source === 'google') {
-      onShowToast?.('ده إيفنت جاي من Google Calendar، فالتعديل والمسح من جوجل.');
-      return;
-    }
+    // An event that came from Google can be deleted here; the sync removes the Google copy.
     if (!isAdmin && onSubmitTeamRequest) {
       const { teams } = getCalendarItemTeams(item);
       onSubmitTeamRequest({
@@ -717,7 +714,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const openEditModal = (item: CalendarItem) => {
     if (item.source === 'google') {
-      onShowToast?.('ده إيفنت جاي من Google Calendar، فالتعديل والمسح من جوجل.');
+      onShowToast?.('ده إيفنت جاي من Google Calendar، التعديل من جوجل. المسح من هنا أو من جوجل زي بعض.');
       return;
     }
     if (getItemStage(item) === 'done') return;

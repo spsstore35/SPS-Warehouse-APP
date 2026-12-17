@@ -117,10 +117,22 @@ create policy cal_select on public.calendar_events for select to authenticated
   );
 
 -- ---------------------------------------------------------------------------
--- 5. A Google-owned row can only be changed by the sync (service role).
---    Deleting it in the app has to go through Google, which is what the sync
---    does on its next run, so "delete on one side deletes on both" holds.
+-- 5. What the app may do with a row that came from Google.
+--    Edit: no, Google is the owner, so the app refuses.
+--    Delete: yes, and the delete is queued here so the sync removes the Google
+--    event on its next run (an event that came from Google can be deleted from
+--    either side).
 -- ---------------------------------------------------------------------------
+create table if not exists public.google_event_deletions (
+  id uuid primary key default gen_random_uuid(),
+  calendar_id text not null,
+  event_id text not null,
+  created_at timestamptz not null default now(),
+  unique (calendar_id, event_id)
+);
+
+alter table public.google_event_deletions enable row level security;
+-- No policies: only the trigger below and the server touch this table.
 create or replace function public.app_cal_guard_google_rows() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -138,8 +150,11 @@ begin
   end if;
 
   if tg_op = 'DELETE' then
-    if old.source = 'google' then
-      raise exception 'This item comes from Google Calendar, so it can only be deleted there.';
+    -- An event that came from Google can be deleted here; queue the Google side.
+    if old.source = 'google' and old.source_calendar_id is not null and old.source_event_id is not null then
+      insert into public.google_event_deletions (calendar_id, event_id)
+      values (old.source_calendar_id, old.source_event_id)
+      on conflict (calendar_id, event_id) do nothing;
     end if;
     return old;
   end if;
