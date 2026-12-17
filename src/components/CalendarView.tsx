@@ -799,16 +799,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         setFormError('Only an admin can put an event on every team. Choose your own team.');
         return;
       }
-      const foreignTeams = effectiveTeams.filter((id) => !myTeams.includes(id));
-      if (foreignTeams.length > 0) {
+      // A member may put his event on his own team and add other teams next to it, so the
+      // other team sees it too. What he may not do is an event for another team alone: at
+      // least one of his own teams has to be on the item.
+      const hasOwnTeam = effectiveTeams.some((id) => myTeams.includes(id));
+      if (effectiveTeams.length > 0 && !hasOwnTeam) {
         setFormError(
-          `You can add events to your own team only (${myTeams
+          `Include at least one of your own teams (${myTeams
             .map((id) => getTeamMeta(id)?.shortLabel || id)
-            .join(', ')}).`
+            .join(', ')}). You can add other teams next to your own; an event for another team alone is admin-only.`
         );
         return;
       }
-      const ownTeams = effectiveTeams.length > 0 ? effectiveTeams : [myTeams[0]];
+      const selectedTeams = effectiveTeams.length > 0 ? effectiveTeams : [myTeams[0]];
+      // His own team stays the primary team on the item, even when he added others.
+      const ownTeams = [
+        ...selectedTeams.filter((id) => myTeams.includes(id)),
+        ...selectedTeams.filter((id) => !myTeams.includes(id)),
+      ];
       const ownItem: CalendarItem = {
         ...nextItem,
         team: ownTeams[0],
