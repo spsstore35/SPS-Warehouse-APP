@@ -11,6 +11,7 @@ import {
 } from '../utils/security';
 import { TeamRequestsPanel } from './TeamRequestsPanel';
 import { TeamCalendarFeeds } from './TeamCalendarFeeds';
+import { GoogleCalendarSync } from './GoogleCalendarSync';
 import {
   Calendar as CalendarIcon,
   CalendarRange,
@@ -666,6 +667,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const triggerDeleteCalendarItem = (item: CalendarItem) => {
+    if (item.source === 'google') {
+      onShowToast?.('ده إيفنت جاي من Google Calendar، فالتعديل والمسح من جوجل.');
+      return;
+    }
     if (!isAdmin && onSubmitTeamRequest) {
       const { teams } = getCalendarItemTeams(item);
       onSubmitTeamRequest({
@@ -711,6 +716,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const openEditModal = (item: CalendarItem) => {
+    if (item.source === 'google') {
+      onShowToast?.('ده إيفنت جاي من Google Calendar، فالتعديل والمسح من جوجل.');
+      return;
+    }
     if (getItemStage(item) === 'done') return;
     const { isAllTeams, teams } = getCalendarItemTeams(item);
     setEditingItem(item);
@@ -1077,6 +1086,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       <TeamCalendarFeeds
         isFullAdmin={fullAccessAdmin}
         teams={(fullAccessAdmin ? VALID_STORE_TEAM_IDS : myTeams).map((id) => ({
+          id,
+          label: getTeamMeta(id)?.label || id,
+        }))}
+        onShowToast={onShowToast}
+      />
+
+      {/* Google Calendar: two-way sync, full admin only, no new page */}
+      <GoogleCalendarSync
+        isFullAdmin={fullAccessAdmin}
+        teams={VALID_STORE_TEAM_IDS.map((id) => ({
           id,
           label: getTeamMeta(id)?.label || id,
         }))}
@@ -2531,6 +2550,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <h2 className="text-lg font-black text-slate-900 leading-snug">
                     {detailItem.title}
                   </h2>
+                  {detailItem.source === 'google' && (
+                    <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-800">
+                      From Google Calendar
+                    </span>
+                  )}
                 </div>
 
                 <button
