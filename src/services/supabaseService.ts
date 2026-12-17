@@ -1868,6 +1868,9 @@ export async function fetchCalendarEventsFromDb(): Promise<CalendarItem[] | null
         team: parsedTeams[0] || undefined,
         teams: parsedTeams.length > 0 ? parsedTeams : undefined,
         isAllTeams,
+        source: row.source === 'google' ? 'google' : 'sps',
+        visibility:
+          row.visibility === 'admins' ? 'admins' : row.visibility === 'all' ? 'all' : 'team',
         assignedToId: row.assigned_to_id || undefined,
         assignedToName: row.assigned_to_name || undefined,
         troopGroup: row.troop_group || undefined,

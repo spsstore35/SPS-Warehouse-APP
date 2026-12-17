@@ -61,6 +61,9 @@ const EVENT_COLUMNS = [
   'troop_group',
   'created_by_name',
   'updated_at',
+  // Added with the Google Calendar sync. A database that has not run that SQL
+  // yet falls back to the same list without it (see fetchCalendarRows).
+  'visibility',
 ].join(',');
 
 /* ------------------------------------------------------------------ tokens */
@@ -184,6 +187,9 @@ function rowScope(row) {
 // all-teams items are for everyone, team items for that team, and items with no team at
 // all stay with the Calendar team.
 function inFeed(row, teamId) {
+  // "Admins only" items (the full admin's own Google calendars) never go into a
+  // phone feed: the link is a bearer token anyone holding it can read.
+  if (String(row.visibility || '') === 'admins') return false;
   const scope = rowScope(row);
   if (scope.all) return true;
   if (scope.teams.length === 0) return teamId === 'calendar' || teamId === ALL_TEAMS;
@@ -296,11 +302,22 @@ async function sbGet(path, key, extraHeaders) {
 }
 
 async function fetchCalendarRows() {
-  const rows = await sbGet(
-    `/rest/v1/calendar_events?select=${EVENT_COLUMNS}&order=start_date.asc`,
-    SB_SERVICE_KEY
-  );
-  return Array.isArray(rows) ? rows : [];
+  try {
+    const rows = await sbGet(
+      `/rest/v1/calendar_events?select=${EVENT_COLUMNS}&order=start_date.asc`,
+      SB_SERVICE_KEY
+    );
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    // The Google Calendar sync SQL has not been applied to this database yet,
+    // so the visibility column does not exist. Serve the feed as before.
+    const legacy = EVENT_COLUMNS.split(',').filter((column) => column !== 'visibility').join(',');
+    const rows = await sbGet(
+      `/rest/v1/calendar_events?select=${legacy}&order=start_date.asc`,
+      SB_SERVICE_KEY
+    );
+    return Array.isArray(rows) ? rows : [];
+  }
 }
 
 /* --------------------------------------------------------------- the links */

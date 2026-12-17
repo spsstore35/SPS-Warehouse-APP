@@ -264,6 +264,10 @@ export interface CalendarItem {
   team?: StoreTeamId;
   teams?: StoreTeamId[];
   isAllTeams?: boolean;
+  /** Where the item lives: made here, or imported from a connected Google calendar. */
+  source?: 'sps' | 'google';
+  /** team = that team only, all = every team, admins = full admin only (never in a phone feed). */
+  visibility?: 'team' | 'all' | 'admins';
   assignedToId?: string;
   assignedToName?: string;
   troopGroup?: string;
