@@ -1,9 +1,31 @@
 {
   "rewrites": [
-    { "source": "/website", "destination": "https://sps-store.vercel.app/website" },
-    { "source": "/website/", "destination": "https://sps-store.vercel.app/website/" },
-    { "source": "/website/:path*", "destination": "https://sps-store.vercel.app/website/:path*" },
-    { "source": "/order", "destination": "/index.html" },
-    { "source": "/order/", "destination": "/index.html" }
-  ]
+    {
+      "source": "/website",
+      "destination": "https://sps-store.vercel.app/website"
+    },
+    {
+      "source": "/website/",
+      "destination": "https://sps-store.vercel.app/website/"
+    },
+    {
+      "source": "/website/:path*",
+      "destination": "https://sps-store.vercel.app/website/:path*"
+    },
+    {
+      "source": "/order",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/order/",
+      "destination": "/index.html"
+    }
+  ],
+  "schedules": {
+    "google-calendar-sync": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/google-calendar?action=sync",
+      "requestMethod": "GET"
+    }
+  }
 }
