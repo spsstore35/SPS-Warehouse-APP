@@ -532,6 +532,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return { total, events, openTasks, completedTasks };
   }, [scopedItems]);
 
+  // A chip number answers "how much open work does this team have". Two kinds of row
+  // never count: a shared Google import (holidays, other calendars, personal events) that
+  // lands on every team, and anything already completed or moved to Done. Both still show
+  // on the calendar and in the lists; they just do not inflate a team's number.
+  const countsTowardChip = (item: CalendarItem) => {
+    if (item.completed || item.boardStatus === 'done') return false;
+    const { isAllTeams, teams } = getCalendarItemTeams(item);
+    if (item.source === 'google' && (isAllTeams || teams.length === 0)) return false;
+    return true;
+  };
+
   // Team item counts
   const teamCounts = useMemo(() => {
     const counts: Record<StoreTeamId, number> = {
@@ -543,6 +554,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       budgeting: 0,
     };
     scopedItems.forEach((it) => {
+      if (!countsTowardChip(it)) return;
       const { isAllTeams, teams } = getCalendarItemTeams(it);
       if (isAllTeams) {
         VALID_STORE_TEAM_IDS.forEach((tid) => {
@@ -557,10 +569,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return counts;
   }, [scopedItems]);
 
+  // Count behind the All Teams chip: the same rows the team chips are built from.
+  const openStoreItemCount = useMemo(
+    () => scopedItems.filter((it) => countsTowardChip(it)).length,
+    [scopedItems]
+  );
+
   // Scout Fera2 item counts
   const fare2Counts = useMemo(() => {
     const counts: Record<string, number> = {};
     scopedItems.forEach((it) => {
+      if (!countsTowardChip(it)) return;
       const grp = (it.troopGroup || '').trim().toLowerCase();
       if (grp) {
         counts[grp] = (counts[grp] || 0) + 1;
@@ -1212,7 +1231,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }`}
           >
             <span>{fullAccessAdmin ? 'All Teams' : 'My Visible Schedule'}</span>
-            <span className="font-mono tabular-nums opacity-80">{scopedItems.length}</span>
+            <span className="font-mono tabular-nums opacity-80">{openStoreItemCount}</span>
           </button>
 
           {visibleFilterTeams.map((team) => {
