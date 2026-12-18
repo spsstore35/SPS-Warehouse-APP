@@ -2415,8 +2415,11 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
 
             return (
               <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-5">
+                <p className="pb-2 text-center text-[11px] font-semibold text-slate-500">
+                  Tap a team to open its team leader and members
+                </p>
                 {/* Phones & small tablets: one column, tap a team to open it */}
-                <div className="md:hidden flex flex-col items-center">
+                <div className="lg:hidden flex flex-col items-center">
                   {rootNode}
                   {teamNodes.map((node) => (
                     <React.Fragment key={node.team.id}>
@@ -2430,8 +2433,8 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
                 </div>
 
                 {/* Tablet & desktop: the teams hang side by side off one connector line under the supervisor */}
-                <div className="hidden md:block overflow-x-auto">
-                  <div className="min-w-[1080px] flex flex-col items-center">
+                <div className="hidden lg:block overflow-x-auto">
+                  <div className="min-w-[980px] flex flex-col items-center">
                     {rootNode}
                     <span className="h-6 w-px bg-slate-300" />
                     <div className="w-full flex items-start">
