@@ -111,7 +111,10 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   // Password status (full admin only): active = set their own password, temp = signed in but still on the temporary one, never = not signed in yet.
   const [pwStatus, setPwStatus] = useState<Record<string, 'active' | 'temp' | 'never'>>({});
-  const [pwFilter, setPwFilter] = useState<'all' | 'active' | 'pending'>('all');
+  // Password-status filter. The three stat cards set 'active' / 'temp' / 'never'; the Active and
+  // Pending chips below them set 'active' or 'pending' (temp + never), so the chips always agree
+  // with whichever card is selected.
+  const [pwFilter, setPwFilter] = useState<'all' | 'active' | 'pending' | 'temp' | 'never'>('all');
   const [staffStatusFilter, setStaffStatusFilter] = useState<'all' | 'pending' | 'active'>('all');
   const [staffRoleFilter, setStaffRoleFilter] = useState<'all' | 'full_admin' | 'admin' | 'worker' | 'leader'>('all');
   const [staffSearch, setStaffSearch] = useState('');
@@ -381,6 +384,8 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
         if (!st) return false;
         if (pwFilter === 'active' && st !== 'active') return false;
         if (pwFilter === 'pending' && st === 'active') return false;
+        if (pwFilter === 'temp' && st !== 'temp') return false;
+        if (pwFilter === 'never' && st !== 'never') return false;
       }
 
       // Role filtering (all / full_admin / admin / worker / leader)
@@ -945,20 +950,77 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
             const nA = sts.filter((x) => x === 'active').length;
             const nT = sts.filter((x) => x === 'temp').length;
             const nN = sts.filter((x) => x === 'never').length;
-            const chip = (k: 'all' | 'active' | 'pending', label: string, cls: string) => (
-              <button type="button" onClick={() => setPwFilter(pwFilter === k ? 'all' : k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${pwFilter === k ? cls : 'bg-white border border-slate-200 text-slate-700'}`}>{label}</button>
+            const selectedCard: 'active' | 'temp' | 'never' | null =
+              pwFilter === 'active' || pwFilter === 'temp' || pwFilter === 'never' ? pwFilter : null;
+            const pendingChipOn = pwFilter === 'pending' || pwFilter === 'temp' || pwFilter === 'never';
+            const chip = (label: string, on: boolean, cls: string, onClick: () => void) => (
+              <button
+                type="button"
+                onClick={onClick}
+                aria-pressed={on}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${on ? cls : 'bg-white border border-slate-200 text-slate-700'}`}
+              >
+                {label}
+              </button>
             );
+            const card = (
+              k: 'active' | 'temp' | 'never',
+              n: number,
+              label: string,
+              tone: { idle: string; on: string; num: string; onText: string; onHint: string }
+            ) => {
+              const on = selectedCard === k;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setPwFilter((prev) => (prev === k ? 'all' : k))}
+                  aria-pressed={on}
+                  title={on ? `Showing ${label} only. Tap again to show every staff account.` : `Show only ${label} (${n})`}
+                  className={`rounded-xl py-2 px-1 border text-center flex flex-col items-center justify-center gap-0.5 min-h-[64px] transition-all cursor-pointer ${
+                    on ? `${tone.on} shadow-md ring-2 ring-slate-900/20` : `${tone.idle} hover:shadow-sm`
+                  }`}
+                >
+                  <span className={`text-lg font-black leading-none ${on ? tone.onText : tone.num}`}>{n}</span>
+                  <span className={`text-[10px] font-bold leading-tight ${on ? tone.onText : tone.num}`}>{label}</span>
+                  <span className={`text-[9px] font-bold leading-none ${on ? tone.onHint : 'text-slate-500'}`}>
+                    {on ? 'Tap to clear' : 'Tap to filter'}
+                  </span>
+                </button>
+              );
+            };
             return (
               <div id="pw-status-strip" className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
                 <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Passwords</div>
                 <div className="grid grid-cols-3 gap-2 text-center mb-2">
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 py-2"><div className="text-lg font-black text-emerald-800">{nA}</div><div className="text-[10px] font-bold text-emerald-800">Active (own password)</div></div>
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 py-2"><div className="text-lg font-black text-amber-800">{nT}</div><div className="text-[10px] font-bold text-amber-800">Logged in, still temporary</div></div>
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 py-2"><div className="text-lg font-black text-slate-700">{nN}</div><div className="text-[10px] font-bold text-slate-600">Never logged in</div></div>
+                  {card('active', nA, 'Active (own password)', {
+                    idle: 'bg-emerald-50 border-emerald-200',
+                    on: 'bg-emerald-600 border-emerald-700',
+                    num: 'text-emerald-800',
+                    onText: 'text-white',
+                    onHint: 'text-white/85',
+                  })}
+                  {card('temp', nT, 'Logged in, still temporary', {
+                    idle: 'bg-amber-50 border-amber-200',
+                    on: 'bg-amber-400 border-amber-500',
+                    num: 'text-amber-800',
+                    onText: 'text-slate-950',
+                    onHint: 'text-slate-900/70',
+                  })}
+                  {card('never', nN, 'Never logged in', {
+                    idle: 'bg-slate-50 border-slate-200',
+                    on: 'bg-slate-700 border-slate-800',
+                    num: 'text-slate-700',
+                    onText: 'text-white',
+                    onHint: 'text-white/85',
+                  })}
                 </div>
                 <div className="flex gap-2 overflow-x-auto">
-                  {chip('active', `Active (${nA})`, 'bg-emerald-600 text-white')}
-                  {chip('pending', `Pending (${nT + nN})`, 'bg-amber-500 text-slate-950')}
+                  {chip(`Active (${nA})`, pwFilter === 'active', 'bg-emerald-600 text-white', () =>
+                    setPwFilter(pwFilter === 'active' ? 'all' : 'active')
+                  )}
+                  {chip(`Pending (${nT + nN})`, pendingChipOn, 'bg-amber-500 text-slate-950', () =>
+                    setPwFilter(pwFilter === 'pending' ? 'all' : 'pending')
+                  )}
                   {pwFilter !== 'all' && <button type="button" onClick={() => setPwFilter('all')} className="text-xs underline text-slate-500 whitespace-nowrap">Show all</button>}
                 </div>
               </div>
@@ -1251,6 +1313,12 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                           ? 'Staff'
                           : 'Scout Leader'
                       } accounts match this selection`
+                    : pwFilter === 'temp'
+                    ? 'Nobody is still on a temporary password'
+                    : pwFilter === 'never'
+                    ? 'Every account has logged in at least once'
+                    : pwFilter === 'active'
+                    ? 'No account has set its own password yet'
                     : staffStatusFilter === 'pending'
                     ? 'No pending account approvals'
                     : 'No staff accounts match this filter'}
@@ -1258,6 +1326,8 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   {staffRoleFilter !== 'all'
                     ? 'Try clearing the role filter or changing the status filter above.'
+                    : pwFilter === 'temp' || pwFilter === 'never' || pwFilter === 'active'
+                    ? 'Tap the selected card again (or "Show all") to see every staff account.'
                     : staffStatusFilter === 'pending'
                     ? 'All user registration requests have been reviewed and approved.'
                     : 'Add staff members directly or have workers register from the login screen.'}
@@ -1279,6 +1349,15 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
                       className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
                     >
                       Show All Roles
+                    </button>
+                  )}
+                  {pwFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setPwFilter('all')}
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+                    >
+                      Show All Staff
                     </button>
                   )}
                   <button
