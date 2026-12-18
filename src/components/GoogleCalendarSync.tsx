@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { CalendarCheck, ChevronDown, Link2, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarCheck,
+  ChevronDown,
+  Link2,
+  LogIn,
+  RefreshCw,
+  ShieldCheck,
+  Unplug,
+} from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 
 interface GoogleCalendarSyncProps {
@@ -78,6 +87,9 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState<StatusResponse | null>(null);
+  /** True when the status call itself failed: the connection state is unknown, not "not connected". */
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   if (!isFullAdmin) return null;
 
@@ -89,10 +101,24 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
         refreshFromGoogle ? '/api/google-calendar?action=calendars' : '/api/google-calendar?action=status'
       );
       setStatus(payload);
+      setStatusFailed(false);
+      setSessionExpired(false);
     } catch (err: any) {
-      setError(err?.message || 'The Google Calendar connection could not be loaded.');
+      const message = err?.message || 'The Google Calendar connection could not be loaded.';
+      setError(message);
+      setStatusFailed(true);
+      setSessionExpired(/session expired|sign in again/i.test(message));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const signInAgain = async () => {
+    // Same as the app's own sign-out: the auth listener then shows the login screen.
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      /* ignore */
     }
   };
 
@@ -199,9 +225,13 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
               Google Calendar sync (two-way)
             </span>
             <span className="block text-[11px] text-slate-500 truncate">
-              {connected
-                ? `${status?.email || 'Connected'} · last sync ${formatWhen(status?.lastSyncedAt)}`
-                : 'Connect the store account and choose what each calendar maps to'}
+              {statusFailed
+                ? sessionExpired
+                  ? 'Session expired · sign in again to check the connection'
+                  : 'Connection could not be checked · open to retry'
+                : connected
+                  ? `${status?.email || 'Connected'} · last sync ${formatWhen(status?.lastSyncedAt)}`
+                  : 'Connect the store account and choose what each calendar maps to'}
             </span>
           </span>
         </span>
@@ -214,13 +244,56 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
         <div className="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
           {loading && <p className="text-xs text-slate-500">Loading…</p>}
 
-          {!loading && error && (
+          {!loading && error && !statusFailed && (
             <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
               {error}
             </p>
           )}
 
-          {!loading && !connected && (
+          {!loading && statusFailed && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 space-y-2">
+              <p className="flex items-start gap-2 text-xs font-semibold text-amber-900">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {sessionExpired
+                    ? 'Your session expired, so the Google Calendar connection could not be checked. Nothing was changed on Google\'s side.'
+                    : 'The Google Calendar connection could not be checked just now, so its state is unknown. Nothing was changed on Google\'s side.'}
+                </span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => load(false)}
+                  className="px-3 py-2 min-h-[40px] rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Try again</span>
+                </button>
+                {sessionExpired ? (
+                  <button
+                    type="button"
+                    onClick={signInAgain}
+                    className="px-3 py-2 min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>Sign in again</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={connect}
+                    disabled={busy === 'connect'}
+                    className="px-3 py-2 min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <CalendarCheck className="w-4 h-4" />
+                    <span>{busy === 'connect' ? 'Opening Google…' : 'Re-connect Google Calendar'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!loading && !connected && !statusFailed && (
             <div className="space-y-2">
               <p className="text-xs text-slate-600">
                 Connect the store's Google account once. Then every calendar you tick shows inside this
@@ -244,7 +317,7 @@ export const GoogleCalendarSync: React.FC<GoogleCalendarSyncProps> = ({
             </div>
           )}
 
-          {!loading && connected && (
+          {!loading && connected && !statusFailed && (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <button
