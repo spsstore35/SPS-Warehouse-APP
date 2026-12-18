@@ -2490,13 +2490,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               setPendingEditItem(null);
               setConfirmDeleteId(null);
             }}
-            className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-4"
+              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[85vh] overflow-hidden"
             >
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-4 pb-3 border-b border-slate-100 bg-white shrink-0">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 mb-1">
                     {isAllTeams ? (
@@ -2561,12 +2561,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     setPendingEditItem(null);
                     setConfirmDeleteId(null);
                   }}
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center shrink-0"
+                  aria-label="Close"
+                  title="Close"
+                  className="-mr-1 p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
+              <div className="px-5 sm:px-6 pt-4 pb-5 sm:pb-6 space-y-4 overflow-y-auto overscroll-contain">
               {/* Team & Assigned Member Breakdown */}
               {(isAllTeams || detailTeamsList.length > 0 || detailItem.assignedToName) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2829,6 +2832,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </div>
                 );
               })()}
+              </div>
             </div>
           </div>
         );
