@@ -48,6 +48,8 @@ import {
   CheckCircle2,
   Crown,
   Layers,
+  Network,
+  ChevronDown,
   Check,
 } from 'lucide-react';
 
@@ -334,7 +336,9 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
   const [dragOverCol, setDragOverCol] = useState<BoardColumnStatus | null>(null);
 
   // People & Teams tab state
-  const [peopleSubView, setPeopleSubView] = useState<'by-team' | 'all-people'>('by-team');
+  const [peopleSubView, setPeopleSubView] = useState<'by-team' | 'chart' | 'all-people'>('by-team');
+  // Teams expanded to show every member inside the chart view
+  const [expandedChartTeams, setExpandedChartTeams] = useState<StoreTeamId[]>([]);
   const [peopleSearch, setPeopleSearch] = useState('');
   const [peopleFilter, setPeopleFilter] = useState<'all' | 'multi-team' | 'idle' | 'no-team'>('all');
 
@@ -1578,7 +1582,7 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+                <div className="inline-flex flex-wrap p-1 rounded-xl bg-slate-100 border border-slate-200">
                   <button
                     type="button"
                     onClick={() => setPeopleSubView('by-team')}
@@ -1589,6 +1593,18 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
                     }`}
                   >
                     {fullAccessAdmin ? 'By Store Team (6 Teams)' : `My Store Team (${visibleStoreTeams.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPeopleSubView('chart')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      peopleSubView === 'chart'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Network className="w-3.5 h-3.5" />
+                    Chart
                   </button>
                   <button
                     type="button"
@@ -2125,6 +2141,323 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            );
+          })()}
+
+          {/* Sub-view C: Chart view — the supervisor on top, the 6 teams under him, tap a team to open its leader and members */}
+          {peopleSubView === 'chart' && (() => {
+            const q = peopleSearch.trim().toLowerCase();
+
+            // The team's own leader: whoever holds team_admin for that team (older rows without adminTeams fall back to their team list)
+            const isTeamLead = (member: User, teamId: StoreTeamId): boolean => {
+              if (!isUserAdmin(member)) return false;
+              if (Array.isArray(member.adminTeams)) return member.adminTeams.includes(teamId);
+              return (member.assignedTeams || []).includes(teamId);
+            };
+
+            // Root of the chart: the store's supervisor (full admin)
+            const chartRoot =
+              activeMembers.find((u) => isFullAccessAdmin(u, users)) || currentUser;
+
+            const teamNodes = visibleStoreTeams
+              .map((team) => {
+                const teamMatchesDirectly =
+                  !q ||
+                  team.label.toLowerCase().includes(q) ||
+                  team.shortLabel.toLowerCase().includes(q);
+                const allMembersInTeam = visibleMembers.filter(
+                  (u) => u.id !== chartRoot.id && effectiveUserTeams.get(u.id)?.has(team.id)
+                );
+                const matchingMembers = sortPinnedAdminsFirst(
+                  allMembersInTeam.filter((m) => {
+                    if (!doesMemberMatchPeopleFilter(m)) return false;
+                    if (q && !teamMatchesDirectly) return doesMemberMatchQuery(m, q);
+                    return true;
+                  })
+                );
+                const leads = matchingMembers.filter((m) => isTeamLead(m, team.id));
+                const leadIds = new Set(leads.map((m) => m.id));
+                const teamCards = scopedItems.filter((it) => {
+                  const { isAllTeams, teams } = getCalendarItemTeams(it);
+                  return isAllTeams || teams.includes(team.id);
+                });
+                return {
+                  team,
+                  teamMatchesDirectly,
+                  leads,
+                  members: matchingMembers.filter((m) => !leadIds.has(m.id)),
+                  openCount: teamCards.filter((it) => getItemColumn(it) !== 'done').length,
+                };
+              })
+              .filter(
+                (node) =>
+                  !q ||
+                  node.teamMatchesDirectly ||
+                  node.leads.length + node.members.length > 0
+              );
+
+            if (teamNodes.length === 0) {
+              return (
+                <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+                  {visibleStoreTeams.length === 0
+                    ? 'Your account is not assigned to a Store Team yet.'
+                    : `No teams or accounts match "${peopleSearch}".`}
+                </div>
+              );
+            }
+
+            const peopleInChart = new Set<string>();
+            teamNodes.forEach((node) => {
+              node.leads.forEach((m) => peopleInChart.add(m.id));
+              node.members.forEach((m) => peopleInChart.add(m.id));
+            });
+            const chartTeamIds = new Set(teamNodes.map((node) => node.team.id));
+            const activeCardsInChart = scopedItems.filter((it) => {
+              if (getItemColumn(it) === 'done') return false;
+              const { isAllTeams, teams } = getCalendarItemTeams(it);
+              return isAllTeams || teams.some((tid) => chartTeamIds.has(tid));
+            }).length;
+
+            const toggleTeam = (teamId: StoreTeamId) =>
+              setExpandedChartTeams((prev) =>
+                prev.includes(teamId) ? prev.filter((id) => id !== teamId) : [...prev, teamId]
+              );
+
+            const renderPersonChip = (
+              member: User,
+              teamId: StoreTeamId,
+              isLead: boolean
+            ) => {
+              const stats = getUserStats(member, teamId);
+              const otherTeams = Array.from(
+                effectiveUserTeams.get(member.id) || new Set<StoreTeamId>()
+              ).filter((tid) => tid !== teamId && (fullAccessAdmin || myTeams.includes(tid)));
+              return (
+                <div
+                  key={member.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedMemberId(member.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedMemberId(member.id);
+                    }
+                  }}
+                  className={`w-full flex items-center gap-2 rounded-xl border px-2 py-1.5 text-left cursor-pointer transition-colors ${
+                    isLead
+                      ? 'bg-gradient-to-br from-amber-50 to-amber-100/70 border-amber-400 hover:border-amber-500'
+                      : 'bg-white border-slate-200 hover:border-blue-300'
+                  }`}
+                  title={`${member.name} — open profile, teams and cards`}
+                >
+                  <ZoomableAvatar
+                    url={member.avatarUrl}
+                    name={member.name}
+                    className={`w-6 h-6 rounded-full text-white text-[9px] font-black flex items-center justify-center shrink-0 ${
+                      isLead ? 'ring-2 ring-amber-400' : ''
+                    }`}
+                    style={{
+                      backgroundColor: isLead
+                        ? '#b45309'
+                        : getAvatarColor(member.name, member.avatarColor),
+                    }}
+                    fallback={getInitials(member.name)}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate text-[11px] font-bold text-slate-900">
+                        {member.name}
+                      </span>
+                      {isLead && <Crown className="w-2.5 h-2.5 text-amber-600 shrink-0" />}
+                    </div>
+                    <div className="truncate text-[9px] text-slate-500 font-mono tabular-nums">
+                      {isLead
+                        ? 'Team leader'
+                        : `${stats.activeCount} active${
+                            otherTeams.length > 0
+                              ? ` · +${otherTeams.length} team${otherTeams.length > 1 ? 's' : ''}`
+                              : ''
+                          }`}
+                    </div>
+                  </div>
+                </div>
+              );
+            };
+
+            const renderTeamBox = (node: (typeof teamNodes)[number], wide: boolean) => {
+              const isOpen = expandedChartTeams.includes(node.team.id);
+              return (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => toggleTeam(node.team.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleTeam(node.team.id);
+                    }
+                  }}
+                  className="w-full rounded-2xl bg-white border-2 shadow-2xs overflow-hidden cursor-pointer hover:shadow-sm transition-shadow"
+                  style={{ borderColor: node.team.hex }}
+                  title={`Tap to ${isOpen ? 'close' : 'open'} ${node.team.label}`}
+                >
+                  <div className="h-1.5 w-full" style={{ backgroundColor: node.team.hex }} />
+                  <div className={`flex items-center gap-2 ${wide ? 'px-3 py-2.5' : 'px-2 py-2'}`}>
+                    <span
+                      className={`rounded-full shrink-0 ${node.team.dotClass} ${
+                        wide ? 'w-3 h-3' : 'w-2.5 h-2.5'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`font-black text-slate-900 truncate ${
+                          wide ? 'text-sm' : 'text-[11px]'
+                        }`}
+                        title={node.team.label}
+                      >
+                        {wide ? node.team.label : node.team.shortLabel}
+                      </div>
+                      <div
+                        className={`text-slate-500 font-mono tabular-nums truncate ${
+                          wide ? 'text-[11px]' : 'text-[10px]'
+                        }`}
+                      >
+                        {node.leads.length} leader{node.leads.length === 1 ? '' : 's'} ·{' '}
+                        {node.members.length} member{node.members.length === 1 ? '' : 's'}
+                        {wide ? ` · ${node.openCount} active` : ''}
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`shrink-0 text-slate-400 transition-transform ${
+                        wide ? 'w-4 h-4' : 'w-3.5 h-3.5'
+                      } ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </div>
+                </div>
+              );
+            };
+
+            const renderTeamSubtree = (node: (typeof teamNodes)[number], wide: boolean) => {
+              const isOpen = expandedChartTeams.includes(node.team.id);
+              if (!isOpen) return null;
+              const shownMembers = node.members;
+              return (
+                <div className="w-full flex flex-col items-center">
+                  <span className="h-4 w-px bg-slate-300" />
+                  {node.leads.length === 0 ? (
+                    <>
+                      <div className="w-full rounded-xl border border-dashed border-amber-300 bg-amber-50/60 px-2 py-1.5 text-center text-[10px] font-bold text-amber-900">
+                        No team leader assigned
+                      </div>
+                      <span className="h-3 w-px bg-slate-300" />
+                    </>
+                  ) : (
+                    node.leads.map((lead, index) => (
+                      <React.Fragment key={lead.id}>
+                        {index > 0 && <span className="h-2 w-px bg-slate-300" />}
+                        <div className="w-full">{renderPersonChip(lead, node.team.id, true)}</div>
+                      </React.Fragment>
+                    ))
+                  )}
+                  {node.members.length > 0 && (
+                    <div className="w-full flex flex-col items-center">
+                      {node.leads.length > 0 && <span className="h-3 w-px bg-slate-300" />}
+                      {shownMembers.map((member, index) => (
+                        <React.Fragment key={member.id}>
+                          {index > 0 && <span className="h-2 w-px bg-slate-300" />}
+                          <div className="w-full">{renderPersonChip(member, node.team.id, false)}</div>
+                        </React.Fragment>
+                      ))}
+                      <div className="w-full pt-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFilterTeam(node.team.id);
+                            setActiveTab('board');
+                          }}
+                          className={`w-full rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition-colors ${
+                            wide ? 'text-[11px] py-1.5' : 'text-[10px] py-1'
+                          }`}
+                        >
+                          View board
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            };
+
+            const rootNode = (
+              <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-900 text-white shadow-md">
+                <ZoomableAvatar
+                  url={chartRoot.avatarUrl}
+                  name={chartRoot.name}
+                  className="w-9 h-9 rounded-full bg-slate-700 text-white text-xs font-black flex items-center justify-center shrink-0 ring-2 ring-white/40"
+                  fallback={getInitials(chartRoot.name)}
+                />
+                <div className="text-left">
+                  <div className="text-sm font-black leading-tight">{chartRoot.name}</div>
+                  <div className="text-[11px] text-slate-300">
+                    {isFullAccessAdmin(chartRoot, users) ? 'Store supervisor' : 'Team head'} ·{' '}
+                    <span className="font-mono tabular-nums">
+                      {teamNodes.length} team{teamNodes.length === 1 ? '' : 's'} ·{' '}
+                      {peopleInChart.size} {peopleInChart.size === 1 ? 'person' : 'people'} ·{' '}
+                      {activeCardsInChart} active
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+
+            return (
+              <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-5">
+                {/* Phones & small tablets: one column, tap a team to open it */}
+                <div className="md:hidden flex flex-col items-center">
+                  {rootNode}
+                  {teamNodes.map((node) => (
+                    <React.Fragment key={node.team.id}>
+                      <span className="h-6 w-px bg-slate-300" />
+                      <div className="w-full">
+                        {renderTeamBox(node, true)}
+                        {renderTeamSubtree(node, true)}
+                      </div>
+                    </React.Fragment>
+                  ))}
+                </div>
+
+                {/* Tablet & desktop: the teams hang side by side off one connector line under the supervisor */}
+                <div className="hidden md:block overflow-x-auto">
+                  <div className="min-w-[1080px] flex flex-col items-center">
+                    {rootNode}
+                    <span className="h-6 w-px bg-slate-300" />
+                    <div className="w-full flex items-start">
+                      {teamNodes.map((node, index) => (
+                        <div
+                          key={node.team.id}
+                          className="flex-1 min-w-0 flex flex-col items-center"
+                        >
+                          <div className="relative h-6 w-full">
+                            {index > 0 && (
+                              <span className="absolute left-0 top-0 h-px w-1/2 bg-slate-300" />
+                            )}
+                            {index < teamNodes.length - 1 && (
+                              <span className="absolute right-0 top-0 h-px w-1/2 bg-slate-300" />
+                            )}
+                            <span className="absolute left-1/2 top-0 h-6 w-px -translate-x-1/2 bg-slate-300" />
+                          </div>
+                          <div className="w-full px-1.5">
+                            {renderTeamBox(node, false)}
+                            {renderTeamSubtree(node, false)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
             );
           })()}
