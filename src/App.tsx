@@ -2484,7 +2484,8 @@ export default function App() {
 
       createdCalendarTasks.push({
         id: `task_purchase_${batchId}`,
-        title: `[Purchases] ${entry.productName} (${entry.quantity} pcs) — Order #${[booking.bookingNumber, ...(entry.extraBookingNumbers || [])].join(', #')}`,
+        // Title is the team and the item only: the order number lives in the notes below.
+        title: `(Purchases) ${entry.productName} (${entry.quantity} pcs)`,
         itemType: 'task',
         startDate: entry.targetDate,
         endDate: entry.targetDate,
