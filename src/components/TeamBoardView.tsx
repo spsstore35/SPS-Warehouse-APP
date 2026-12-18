@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BoardColumnStatus,
   Booking,
@@ -307,6 +307,33 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
 
   // Top Workspace Tabs: 'board' vs 'people'
   const [activeTab, setActiveTab] = useState<'board' | 'people'>('board');
+  const viewRootRef = useRef<HTMLDivElement | null>(null);
+  const skipScrollResetRef = useRef(true);
+
+  // Switching view inside the same page keeps the old scroll offset, so a tap on "View board"
+  // from further down the people/chart view could land halfway down the board. Put the page back
+  // at the top once the board has rendered (sticky header included).
+  useEffect(() => {
+    if (skipScrollResetRef.current) {
+      skipScrollResetRef.current = false;
+      return;
+    }
+    if (activeTab !== 'board') return;
+    const resetScroll = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      let node: HTMLElement | null = viewRootRef.current?.parentElement ?? null;
+      while (node) {
+        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = 0;
+        node = node.parentElement;
+      }
+    };
+    const raf = requestAnimationFrame(() => {
+      requestAnimationFrame(resetScroll);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeTab]);
 
   // Board filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -1048,7 +1075,7 @@ export const TeamBoardView: React.FC<TeamBoardViewProps> = ({
   }, [visibleMembers, peopleSearch, peopleFilter, effectiveUserTeams, effectiveUserFare2, scopedItems, bookings, todayKey]);
 
   return (
-    <div className="space-y-5">
+    <div ref={viewRootRef} className="space-y-5">
       {/* Top Project Management / Team Board Bar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
