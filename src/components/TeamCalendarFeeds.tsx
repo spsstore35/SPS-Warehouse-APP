@@ -31,11 +31,15 @@ interface FeedLinksResponse {
   error?: string;
 }
 
-const googleCalendarUrl = (icsUrl: string) =>
-  `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(icsUrl)}`;
+// Google's add-by-URL link (calendar/render?cid=) refuses a feed URL that starts with
+// https and answers "Unable to add calendar. Check the URL."; the same feed works when
+// the link carries it as webcal://. So the Google button sends the webcal form.
+const webcalUrl = (icsUrl: string) => `webcal://${icsUrl.replace(/^https?:\/\//i, '')}`;
 
-const appleCalendarUrl = (icsUrl: string) =>
-  `webcal://${icsUrl.replace(/^https?:\/\//i, '')}`;
+const googleCalendarUrl = (icsUrl: string) =>
+  `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalUrl(icsUrl))}`;
+
+const appleCalendarUrl = (icsUrl: string) => webcalUrl(icsUrl);
 
 const downloadUrl = (icsUrl: string) => `${icsUrl}${icsUrl.includes('?') ? '&' : '?'}download=1`;
 
