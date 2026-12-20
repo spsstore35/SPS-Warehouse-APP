@@ -6,6 +6,7 @@ import { normalizeUsername } from '../utils/security';
 import { supabase } from '../services/supabaseClient';
 import { PhoneField } from './PhoneField';
 import { ChangePasswordSection } from './ChangePasswordSection';
+import { PasskeySection } from './PasskeySection';
 import { splitStoredPhone, validatePhone } from '../utils/phoneCountries';
 
 interface Props {
@@ -170,6 +171,7 @@ export const MyContactModal: React.FC<Props> = ({ isOpen, currentUser, onClose, 
           </form>
         )}
         {!done && <ChangePasswordSection />}
+        {!done && <PasskeySection />}
       </div>
     </div>,
     document.body

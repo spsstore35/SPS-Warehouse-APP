@@ -6,6 +6,7 @@
 //
 // Deploy with "Verify JWT" OFF (visitors are not signed in yet).
 // Secrets: SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// Also records passkey (Face ID / fingerprint) sign-ins in the same log, see handlePasskeyLogin.
 // Optional secret: TURNSTILE_SECRET_KEY (Cloudflare Turnstile). When set, a captcha is required
 // for every sign-up and, after a few failed logins, for login too.
 
@@ -179,6 +180,27 @@ async function handleLogin(body: any, ip: string) {
   });
 }
 
+// A passkey (Face ID / fingerprint) sign-in happens in the browser against Supabase Auth, so this
+// function is not in that path. The browser calls this action afterwards with its own fresh access
+// token, only so the admin's security log keeps a line for every sign-in. It never blocks a login.
+async function handlePasskeyLogin(req: Request, ip: string) {
+  const header = req.headers.get('authorization') || '';
+  const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+  if (!token) return json({ error: 'missing_token' }, 401);
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data?.user) return json({ error: 'bad_token' }, 401);
+  const u = data.user;
+  const { data: prof } = await admin
+    .from('profiles')
+    .select('username, phone, email')
+    .eq('id', u.id)
+    .maybeSingle();
+  const identifier =
+    String(prof?.username || prof?.phone || prof?.email || u.email || '').trim().toLowerCase() || null;
+  await logEvent('passkey_login', identifier, ip, { user_id: u.id, method: 'passkey' });
+  return json({ ok: true });
+}
+
 async function handleSignup(body: any, ip: string) {
   const perHour = await countSince('signup_attempt', 60, { ip });
   const perDay = await countSince('signup_attempt', 60 * 24, { ip });
@@ -267,7 +289,8 @@ Deno.serve(async (req) => {
   const ip = clientIp(req);
   try {
     if (body?.action === 'login') return await handleLogin(body, ip);
-    if (body?.action === 'signup') return await handleSignup(body, ip);
+    if (body?.action === 'passkey-login') return await handlePasskeyLogin(req, ip);
+  if (body?.action === 'signup') return await handleSignup(body, ip);
     return json({ error: 'unknown_action' }, 400);
   } catch (err) {
     console.error('auth-gate error', err);

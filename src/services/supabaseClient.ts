@@ -10,6 +10,9 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
+    // Face ID / fingerprint sign-in (passkeys). Supabase marks this API experimental,
+    // so it has to be switched on here before signInWithPasskey / registerPasskey work.
+    experimental: { passkey: true },
   },
 });
 
