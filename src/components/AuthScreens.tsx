@@ -25,6 +25,7 @@ import {
 
 import { Captcha, captchaEnabled } from './Captcha';
 import { signInWithPasskey, checkPasskeySupport } from '../services/passkeyService';
+import { markPasskeyPromptPending } from '../utils/passkeyDeviceStore';
 
 interface AuthScreensProps {
   onLogin: (user: User) => void;
@@ -129,6 +130,8 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
         setLoginError(result.message || 'Your account request was declined by the administrator.');
       } else {
         setPassword('');
+        // Offer Face ID right after a password sign-in (never after a passkey sign-in).
+        markPasskeyPromptPending();
         onLogin(result.user);
       }
     } catch (err: any) {

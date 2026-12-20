@@ -143,6 +143,7 @@ import { supabase } from './services/supabaseClient';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { AuthScreens } from './components/AuthScreens';
+import { PasskeyPrompt } from './components/PasskeyPrompt';
 import { ForcePasswordScreen } from './components/ForcePasswordScreen';
 import { PhoneAfterPasswordScreen } from './components/PhoneAfterPasswordScreen';
 import { supabase as forcePwSupabase } from './services/supabaseClient';
@@ -6059,6 +6060,9 @@ export default function App() {
           Made by Tony Mohab
         </footer>
       </main>
+
+      {/* Offer Face ID once, right after a password sign-in */}
+      <PasskeyPrompt />
 
       {/* Mobile Bottom Navigation */}
       <BottomNav
