@@ -9,6 +9,7 @@
  * and they can remove it again at any time.
  */
 import { supabase, SUPABASE_CONFIG, SUPABASE_PUBLISHABLE_KEY } from './supabaseClient';
+import { deviceNameFromUserAgent, uniquePasskeyName } from '../utils/passkeyName';
 import type { User } from '../types/inventory';
 
 export interface PasskeySupport {
@@ -160,7 +161,10 @@ async function logPasskeySignIn(): Promise<void> {
   }
 }
 
-/** Add this phone / computer to the account. Must be signed in. */
+/**
+ * Add this phone / computer to the account. Must be signed in.
+ * The device names itself ("iPhone", "Android 2"), so nobody has to type a name; rename is still there.
+ */
 export async function addPasskeyOnThisDevice(): Promise<{ id: string; friendlyName?: string }> {
   let result: Awaited<ReturnType<typeof supabase.auth.registerPasskey>>;
   try {
@@ -171,7 +175,21 @@ export async function addPasskeyOnThisDevice(): Promise<{ id: string; friendlyNa
   if (result.error) {
     throw new PasskeyError(codeOf(result.error) || 'failed', messageFor(result.error, 'register'));
   }
-  return { id: result.data.id, friendlyName: result.data.friendly_name };
+
+  const id = result.data.id;
+  const existing = await listMyPasskeys().catch(() => [] as MyPasskey[]);
+  const base = deviceNameFromUserAgent(
+    typeof navigator === 'undefined' ? '' : navigator.userAgent,
+    typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints || 0
+  );
+  const name = uniquePasskeyName(base, existing.map((p) => p.friendly_name));
+  try {
+    await supabase.auth.passkey.update({ passkeyId: id, friendlyName: name });
+    return { id, friendlyName: name };
+  } catch {
+    // The device is added either way; keep whatever name the phone suggested.
+    return { id, friendlyName: result.data.friendly_name };
+  }
 }
 
 /** The passkeys saved on this account (any device). */
