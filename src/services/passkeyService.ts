@@ -10,6 +10,7 @@
  */
 import { supabase, SUPABASE_CONFIG, SUPABASE_PUBLISHABLE_KEY } from './supabaseClient';
 import { deviceNameFromUserAgent, uniquePasskeyName } from '../utils/passkeyName';
+import { forgetLocalPasskey, markPasskeySignIn, rememberLocalPasskey } from '../utils/passkeyDeviceStore';
 import type { User } from '../types/inventory';
 
 export interface PasskeySupport {
@@ -134,6 +135,8 @@ export async function signInWithPasskey(): Promise<User> {
     await supabase.auth.signOut().catch(() => undefined);
     throw new PasskeyError('not_active', 'Your account is not active yet. Ask the admin to approve it.');
   }
+  // Signed in with a passkey: this device already has one, so never offer to add it.
+  markPasskeySignIn();
   void logPasskeySignIn();
   return user;
 }
@@ -183,6 +186,8 @@ export async function addPasskeyOnThisDevice(): Promise<{ id: string; friendlyNa
     typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints || 0
   );
   const name = uniquePasskeyName(base, existing.map((p) => p.friendly_name));
+  // Remember that this browser holds a passkey, so the "add Face ID?" offer stops appearing here.
+  rememberLocalPasskey(id);
   try {
     await supabase.auth.passkey.update({ passkeyId: id, friendlyName: name });
     return { id, friendlyName: name };
@@ -209,4 +214,5 @@ export async function renameMyPasskey(passkeyId: string, friendlyName: string): 
 export async function removeMyPasskey(passkeyId: string): Promise<void> {
   const { error } = await supabase.auth.passkey.delete({ passkeyId });
   if (error) throw new PasskeyError(codeOf(error) || 'failed', 'Could not remove this device.');
+  forgetLocalPasskey(passkeyId);
 }

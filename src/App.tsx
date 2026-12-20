@@ -143,6 +143,9 @@ import { supabase } from './services/supabaseClient';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { AuthScreens } from './components/AuthScreens';
+import { PasskeyPrompt } from './components/PasskeyPrompt';
+import { BottomStack } from './components/BottomStack';
+import { ToastCard } from './components/ToastCard';
 import { ForcePasswordScreen } from './components/ForcePasswordScreen';
 import { PhoneAfterPasswordScreen } from './components/PhoneAfterPasswordScreen';
 import { supabase as forcePwSupabase } from './services/supabaseClient';
@@ -6233,56 +6236,23 @@ export default function App() {
         />
       )}
 
-        {/* Toast Notification Alert with Click-to-open Detailed Breakdown */}
-        {toastNotification && (
-          <div
-            onClick={() => {
-              if (toastNotification.log) {
+        {/* Everything that sits at the bottom: the Face ID offer and the toast, stacked so they
+            can never cover each other. */}
+        <BottomStack>
+          <PasskeyPrompt />
+          {toastNotification && (
+            <ToastCard
+              message={toastNotification.message}
+              log={toastNotification.log}
+              onOpen={() => {
+                if (!toastNotification.log) return;
                 setSelectedActivityLog(toastNotification.log);
                 setToastNotification(null);
-              }
-            }}
-            className={`fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:max-w-md z-50 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200 shadow-2xl text-xs text-slate-900 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200 transition-all ${
-              toastNotification.log
-                ? 'cursor-pointer hover:border-amber-400 hover:shadow-amber-500/10'
-                : ''
-            }`}
-            title={toastNotification.log ? 'Click to view detailed breakdown' : undefined}
-          >
-            {toastNotification.log?.productImage && (
-              <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 shadow-xs">
-                <img
-                  src={toastNotification.log.productImage}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="truncate">{toastNotification.message}</span>
-              </div>
-              {toastNotification.log && (
-                <div className="text-[11px] text-amber-800 font-bold mt-0.5 flex items-center gap-1">
-                  <Eye className="w-3 h-3 text-amber-600" />
-                  <span>Tap to view detailed breakdown</span>
-                  <span aria-hidden="true">→</span>
-                </div>
-              )}
-            </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setToastNotification(null);
               }}
-              className="text-slate-400 hover:text-slate-700 p-1 shrink-0"
-              title="Dismiss"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+              onDismiss={() => setToastNotification(null)}
+            />
+          )}
+        </BottomStack>
 
         {/* Create New Folder / Sub-Folder inside Others Modal */}
         {showNewFolderModal && (
