@@ -19,9 +19,12 @@ import {
   EyeOff,
   Phone,
   AtSign,
+  Fingerprint,
+  Loader2,
 } from 'lucide-react';
 
 import { Captcha, captchaEnabled } from './Captcha';
+import { signInWithPasskey, checkPasskeySupport } from '../services/passkeyService';
 
 interface AuthScreensProps {
   onLogin: (user: User) => void;
@@ -37,6 +40,38 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
   const [loginError, setLoginError] = useState('');
   const [idleNotice, setIdleNotice] = useState('');
   const [pendingAccountInfo, setPendingAccountInfo] = useState<User | null>(null);
+
+  // Face ID / fingerprint (passkeys). The button only appears when this browser can do it.
+  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyError, setPasskeyError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    checkPasskeySupport().then((s) => {
+      // On a phone, only offer it when the phone can actually do Face ID / fingerprint:
+      // an older iPhone that can only use a security key would just hit a dead end.
+      if (alive) setPasskeyAvailable(s.supported && (!s.mobile || s.platformDevice));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const handlePasskeySignIn = async () => {
+    setLoginError('');
+    setPasskeyError('');
+    setPendingAccountInfo(null);
+    setPasskeyBusy(true);
+    try {
+      const user = await signInWithPasskey();
+      setPasskeyBusy(false);
+      onLogin(user);
+    } catch (err: any) {
+      setPasskeyBusy(false);
+      setPasskeyError(err?.message || 'Face ID sign-in did not work. Sign in with your password.');
+    }
+  };
 
   // If the app signed this person out for being idle, say so once on the login screen.
   useEffect(() => {
@@ -270,6 +305,32 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onLogin }) => {
             <div className="mb-5">
               <h2 className="text-lg font-bold text-slate-900">Sign in to your account</h2>
             </div>
+
+            {/* Face ID / fingerprint: shown only when this browser supports passkeys. */}
+            {passkeyAvailable && (
+              <div className="mb-4">
+                <button
+                  type="button"
+                  onClick={handlePasskeySignIn}
+                  disabled={passkeyBusy || isSubmitting}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl border-2 border-slate-900 text-slate-900 font-bold text-sm transition-all min-h-[46px] disabled:opacity-60"
+                >
+                  {passkeyBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Fingerprint className="w-4 h-4" />}
+                  <span>Sign in with Face ID / fingerprint</span>
+                </button>
+                {passkeyError && (
+                  <div className="mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{passkeyError}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 mt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span>or use your password</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+              </div>
+            )}
 
             {/* Pending Account Notice if user tries to log into pending account */}
             {pendingAccountInfo && (
