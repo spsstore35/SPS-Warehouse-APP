@@ -1,15 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Fingerprint, Loader2, X, CheckCircle2 } from 'lucide-react';
+import { addPasskeyOnThisDevice, checkPasskeySupport } from '../services/passkeyService';
 import {
-  addPasskeyOnThisDevice,
-  checkPasskeySupport,
-  listMyPasskeys,
-} from '../services/passkeyService';
-import {
+  deviceHasPasskey,
   hidePasskeyPromptForSession,
-  localPasskeyIds,
+  markDeviceHasPasskey,
   passkeyPromptHiddenThisSession,
-  signedInWithPasskeyThisSession,
 } from '../utils/passkeyDeviceStore';
 
 type Lang = 'en' | 'ar';
@@ -28,6 +24,7 @@ const TEXT = {
     question: 'Sign in faster with Face ID / fingerprint — add it now?',
     add: 'Add it now',
     notNow: 'Not now',
+    alreadyHave: 'I already have one on this device',
     close: 'Close',
     added: (name?: string) => (name ? `Done. Added ${name}.` : 'Done. This device is added.'),
     failed: 'Sorry, we could not add it. You can add it from My profile.',
@@ -36,6 +33,7 @@ const TEXT = {
     question: 'تسجيل الدخول بفيس آي دي أو بصمة أسرع — ضيفها دلوقتي؟',
     add: 'ضيفها دلوقتي',
     notNow: 'مش دلوقتي',
+    alreadyHave: 'عندي واحدة على الجهاز ده — متسألنيش تاني',
     close: 'إغلاق',
     added: (name?: string) => (name ? `تم. ضفنا ${name}.` : 'تم. ضفنا البصمة على الجهاز ده.'),
     failed: 'معلش، معرفناش نضيفها. تقدر تضيفها من صفحة حسابي.',
@@ -59,17 +57,12 @@ export const PasskeyPrompt: React.FC = () => {
     let alive = true;
 
     const decide = async () => {
-      // Closed for this session, or signed in with a passkey here: nothing to offer.
+      // This device already has a passkey, or the offer was closed for this session.
+      if (deviceHasPasskey()) return;
       if (passkeyPromptHiddenThisSession()) return;
-      if (signedInWithPasskeyThisSession()) return;
 
       const support = await checkPasskeySupport();
       if (!support.supported || !support.platformDevice) return;
-
-      const saved = await listMyPasskeys().catch(() => null);
-      if (saved === null) return; // cannot tell what the account has: stay quiet
-      const mine = localPasskeyIds();
-      if (saved.some((p) => mine.includes(p.id))) return; // this device already has one
 
       if (!alive) return;
       setVisible(true);
@@ -92,6 +85,12 @@ export const PasskeyPrompt: React.FC = () => {
 
   const notNow = () => {
     hidePasskeyPromptForSession();
+    setVisible(false);
+  };
+
+  /** "I already have one here": settle this device for good, so it is never asked again. */
+  const alreadyHaveOne = () => {
+    markDeviceHasPasskey();
     setVisible(false);
   };
 
@@ -157,6 +156,14 @@ export const PasskeyPrompt: React.FC = () => {
               {text.notNow}
             </button>
           </div>
+          <button
+            type="button"
+            onClick={alreadyHaveOne}
+            disabled={busy}
+            className="w-full text-center text-[11px] font-semibold text-slate-500 underline underline-offset-2 hover:text-slate-700 disabled:opacity-60"
+          >
+            {text.alreadyHave}
+          </button>
         </>
       )}
     </div>
