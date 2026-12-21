@@ -1,12 +1,14 @@
 /**
- * Small local memories for the Face ID / fingerprint offer:
- * which passkeys were added on this device, and whether the offer was closed for this session.
- * Everything is best effort: private mode or a full storage just turns the offer off.
+ * Per-device memory for the Face ID / fingerprint offer.
+ *
+ * The web has no way to ask "does this device already hold a passkey for us?" without showing a
+ * prompt, so the app remembers it here instead: as soon as a passkey is created on this device,
+ * used to sign in on it, or the person says so on the card, this device stops being offered one.
+ * Best effort: private mode or a full storage just turns the offer off.
  */
 
-const LOCAL_IDS_KEY = 'sps_passkey_device_ids';
+const DEVICE_HAS_PASSKEY_KEY = 'sps_passkey_device_has_one';
 const HIDDEN_KEY = 'sps_passkey_prompt_hidden';
-const PASSKEY_SIGNIN_KEY = 'sps_passkey_signed_in_with_passkey';
 
 const read = (store: Storage | undefined, key: string): string => {
   try {
@@ -24,31 +26,29 @@ const write = (store: Storage | undefined, key: string, value: string) => {
   }
 };
 
+const remove = (store: Storage | undefined, key: string) => {
+  try {
+    store?.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+};
+
 const local = () => (typeof window === 'undefined' ? undefined : window.localStorage);
 const session = () => (typeof window === 'undefined' ? undefined : window.sessionStorage);
 
-/** The passkey ids this browser added for the signed-in person. */
-export function localPasskeyIds(): string[] {
-  const raw = read(local(), LOCAL_IDS_KEY);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
+/** This device already holds a passkey for the account: never offer to add one here again. */
+export function deviceHasPasskey(): boolean {
+  return read(local(), DEVICE_HAS_PASSKEY_KEY) === '1';
 }
 
-export function rememberLocalPasskey(id: string) {
-  if (!id) return;
-  const ids = localPasskeyIds();
-  if (ids.includes(id)) return;
-  write(local(), LOCAL_IDS_KEY, JSON.stringify([...ids, id]));
+export function markDeviceHasPasskey() {
+  write(local(), DEVICE_HAS_PASSKEY_KEY, '1');
 }
 
-export function forgetLocalPasskey(id: string) {
-  const ids = localPasskeyIds().filter((x) => x !== id);
-  write(local(), LOCAL_IDS_KEY, JSON.stringify(ids));
+/** Only when the last passkey on the account was removed: the offer may come back on this device. */
+export function clearDeviceHasPasskey() {
+  remove(local(), DEVICE_HAS_PASSKEY_KEY);
 }
 
 /** The person closed the offer (× or "Not now"): stay out of the way until the app is opened again. */
@@ -58,13 +58,4 @@ export function hidePasskeyPromptForSession() {
 
 export function passkeyPromptHiddenThisSession(): boolean {
   return read(session(), HIDDEN_KEY) === '1';
-}
-
-/** Signing in with a passkey proves this device already has one, so there is nothing to offer. */
-export function markPasskeySignIn() {
-  write(session(), PASSKEY_SIGNIN_KEY, '1');
-}
-
-export function signedInWithPasskeyThisSession(): boolean {
-  return read(session(), PASSKEY_SIGNIN_KEY) === '1';
 }
