@@ -5,6 +5,7 @@ import {
   checkPasskeySupport,
   listMyPasskeys,
 } from '../services/passkeyService';
+import { deviceNameFromUserAgent, offersPasskeyHere } from '../utils/passkeyName';
 import {
   hidePasskeyPromptForSession,
   localPasskeyIds,
@@ -62,6 +63,10 @@ export const PasskeyPrompt: React.FC = () => {
       // Closed for this session, or signed in with a passkey here: nothing to offer.
       if (passkeyPromptHiddenThisSession()) return;
       if (signedInWithPasskeyThisSession()) return;
+
+      // Phones and tablets only, plus a Mac. No offer on Windows or Linux computers.
+      const device = deviceNameFromUserAgent(navigator.userAgent || '', navigator.maxTouchPoints || 0);
+      if (!offersPasskeyHere(device)) return;
 
       const support = await checkPasskeySupport();
       if (!support.supported || !support.platformDevice) return;

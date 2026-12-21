@@ -29,3 +29,11 @@ export function uniquePasskeyName(base: string, existingNames: Array<string | un
   while (taken.has(`${base} ${n}`.toLowerCase())) n += 1;
   return `${base} ${n}`;
 }
+
+/**
+ * Where the "add Face ID" offer belongs: phones and tablets, plus a Mac. Never on Windows or
+ * Linux computers, and never on a browser we cannot place.
+ */
+export function offersPasskeyHere(deviceName: string): boolean {
+  return deviceName === 'iPhone' || deviceName === 'iPad' || deviceName === 'Android' || deviceName === 'Mac';
+}
