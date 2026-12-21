@@ -5,12 +5,7 @@ import {
   checkPasskeySupport,
   listMyPasskeys,
 } from '../services/passkeyService';
-import {
-  hidePasskeyPromptForSession,
-  localPasskeyIds,
-  passkeyPromptHiddenThisSession,
-  signedInWithPasskeyThisSession,
-} from '../utils/passkeyDeviceStore';
+import { hidePasskeyPromptForSession, passkeyPromptHiddenThisSession } from '../utils/passkeyDeviceStore';
 
 type Lang = 'en' | 'ar';
 
@@ -59,17 +54,18 @@ export const PasskeyPrompt: React.FC = () => {
     let alive = true;
 
     const decide = async () => {
-      // Closed for this session, or signed in with a passkey here: nothing to offer.
+      // Closed for this session: nothing to offer.
       if (passkeyPromptHiddenThisSession()) return;
-      if (signedInWithPasskeyThisSession()) return;
 
       const support = await checkPasskeySupport();
       if (!support.supported || !support.platformDevice) return;
 
+      // If the account already has a passkey, there is nothing to offer, whichever way the person
+      // signed in. The server does not say which device a passkey lives on, so the safe rule is
+      // "any passkey on the account means no card"; adding another device is done from My profile.
       const saved = await listMyPasskeys().catch(() => null);
       if (saved === null) return; // cannot tell what the account has: stay quiet
-      const mine = localPasskeyIds();
-      if (saved.some((p) => mine.includes(p.id))) return; // this device already has one
+      if (saved.length > 0) return;
 
       if (!alive) return;
       setVisible(true);
