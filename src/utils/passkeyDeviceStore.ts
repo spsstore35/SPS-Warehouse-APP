@@ -1,16 +1,12 @@
 /**
- * Small local memories for the Face ID / fingerprint prompt:
- * which passkeys were added on this device, and whether the person said "not now".
- * Everything is best effort: private mode or a full storage just turns the prompt off.
+ * Small local memories for the Face ID / fingerprint offer:
+ * which passkeys were added on this device, and whether the offer was closed for this session.
+ * Everything is best effort: private mode or a full storage just turns the offer off.
  */
 
 const LOCAL_IDS_KEY = 'sps_passkey_device_ids';
-const DISMISSED_AT_KEY = 'sps_passkey_prompt_dismissed_at';
-const SHOWN_THIS_SESSION_KEY = 'sps_passkey_prompt_shown';
-const PENDING_KEY = 'sps_passkey_prompt_pending';
-
-/** How long "مش دلوقتي" lasts before the offer is made again on a later sign-in. */
-export const PROMPT_SNOOZE_DAYS = 7;
+const HIDDEN_KEY = 'sps_passkey_prompt_hidden';
+const PASSKEY_SIGNIN_KEY = 'sps_passkey_signed_in_with_passkey';
 
 const read = (store: Storage | undefined, key: string): string => {
   try {
@@ -23,14 +19,6 @@ const read = (store: Storage | undefined, key: string): string => {
 const write = (store: Storage | undefined, key: string, value: string) => {
   try {
     store?.setItem(key, value);
-  } catch {
-    /* ignore */
-  }
-};
-
-const remove = (store: Storage | undefined, key: string) => {
-  try {
-    store?.removeItem(key);
   } catch {
     /* ignore */
   }
@@ -63,33 +51,20 @@ export function forgetLocalPasskey(id: string) {
   write(local(), LOCAL_IDS_KEY, JSON.stringify(ids));
 }
 
-export function dismissPasskeyPrompt() {
-  write(local(), DISMISSED_AT_KEY, String(Date.now()));
+/** The person closed the offer (× or "Not now"): stay out of the way until the app is opened again. */
+export function hidePasskeyPromptForSession() {
+  write(session(), HIDDEN_KEY, '1');
 }
 
-/** True while "not now" is still in force on this device. */
-export function passkeyPromptSnoozed(): boolean {
-  const at = Number(read(local(), DISMISSED_AT_KEY) || 0);
-  if (!at) return false;
-  return Date.now() - at < PROMPT_SNOOZE_DAYS * 24 * 60 * 60 * 1000;
+export function passkeyPromptHiddenThisSession(): boolean {
+  return read(session(), HIDDEN_KEY) === '1';
 }
 
-export function passkeyPromptShownThisSession(): boolean {
-  return read(session(), SHOWN_THIS_SESSION_KEY) === '1';
+/** Signing in with a passkey proves this device already has one, so there is nothing to offer. */
+export function markPasskeySignIn() {
+  write(session(), PASSKEY_SIGNIN_KEY, '1');
 }
 
-export function markPasskeyPromptShown() {
-  write(session(), SHOWN_THIS_SESSION_KEY, '1');
-}
-
-/** Set by the password sign-in, so the offer appears right after it and never after a passkey sign-in. */
-export function markPasskeyPromptPending() {
-  write(session(), PENDING_KEY, '1');
-}
-
-/** Read it once, then forget it: one offer per password sign-in. */
-export function takePasskeyPromptPending(): boolean {
-  const pending = read(session(), PENDING_KEY) === '1';
-  if (pending) remove(session(), PENDING_KEY);
-  return pending;
+export function signedInWithPasskeyThisSession(): boolean {
+  return read(session(), PASSKEY_SIGNIN_KEY) === '1';
 }

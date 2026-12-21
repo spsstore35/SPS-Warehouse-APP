@@ -10,7 +10,7 @@
  */
 import { supabase, SUPABASE_CONFIG, SUPABASE_PUBLISHABLE_KEY } from './supabaseClient';
 import { deviceNameFromUserAgent, uniquePasskeyName } from '../utils/passkeyName';
-import { forgetLocalPasskey, rememberLocalPasskey } from '../utils/passkeyDeviceStore';
+import { forgetLocalPasskey, markPasskeySignIn, rememberLocalPasskey } from '../utils/passkeyDeviceStore';
 import type { User } from '../types/inventory';
 
 export interface PasskeySupport {
@@ -135,6 +135,8 @@ export async function signInWithPasskey(): Promise<User> {
     await supabase.auth.signOut().catch(() => undefined);
     throw new PasskeyError('not_active', 'Your account is not active yet. Ask the admin to approve it.');
   }
+  // Signed in with a passkey: this device already has one, so never offer to add it.
+  markPasskeySignIn();
   void logPasskeySignIn();
   return user;
 }
